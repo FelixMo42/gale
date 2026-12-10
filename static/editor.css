@@ -357,6 +357,12 @@ dialog #results a:hover {
     text-align: center;
 }
 
+div.center {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
 .bb {
     border-bottom: 1px solid lightgray;
 }
@@ -405,4 +411,8 @@ input[type="search"] {
     top: 10px;
     background-color: #ffffff;
     z-index: 100;
+}
+
+.minw-0 {
+    min-width: 0px;
 }

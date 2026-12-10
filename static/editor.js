@@ -45,7 +45,7 @@ function register_edit(editor, edit, event) {
     event.preventDefault()
     if (format_key(event) != "[cmd]z") add_undo_event(edit)
     editor.value = get_editor_text(editor)
-    fetch(editor.getAttribute("href"), { method: "POST", body: editor.value })
+    fetch(editor.getAttribute("data-file"), { method: "POST", body: editor.value })
     if (editor.postedit) editor.postedit(edit, event)
 }
 
@@ -148,7 +148,7 @@ function line_to_html(line) {
         [/^\s*\-\s+/g, g => `<span class="indent">${g}</span>`],
         [/^\s*\*\s+/g, g => `<span class="indent">${g}</span>`],
         [/^\s*\>\s+/g, g => `<span class="indent">${g}</span>`],
-        [/^\s*[\d]+\.\s+/g, g => `<span class="indent">${g}</span>`],
+        [/^\s*\d[\d\.]*\.\s+/g, g => `<span class="indent">${g}</span>`],
 
         [/\[\[[^\]]+\]\]/g, g => `<a href="/${format_link(g)}">${g}</a>`],
         [/[a-z]+:\/\/[-_!?&:a-zA-Z0-9@%.\+~#=\/]{2,256}/g, g => `<a href="${g}">${g}</a>`],

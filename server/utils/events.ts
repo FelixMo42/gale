@@ -49,7 +49,8 @@ function get_type(name: string) {
     ) return "life"
     if (
         name.includes("kate") ||
-        name.includes("eli")
+        name.includes("eli") ||
+        name.includes("#social")
     ) return "Social"
     if (
         name.includes("ea42")
@@ -70,6 +71,13 @@ function get_type(name: string) {
     if (
         name.includes("pc")
     ) return "pc"
+    if (
+        name.includes("metaculus")
+    ) return "metaculus"
+    if (
+        name.includes("pauseia") || 
+        name.includes("pauseai")
+    ) return "pause ai"
     return "misc"
 }
 

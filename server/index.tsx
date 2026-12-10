@@ -8,7 +8,6 @@ import { html, page, PAGES } from "./utils/page.tsx"
 
 // load in pages
 import "./pages/agenda_page.tsx"
-import "./pages/feed_page.tsx"
 import "./pages/diary_page.tsx"
 
 Bun.serve({
@@ -57,28 +56,3 @@ Bun.serve({
         </>))
     }
 })
-
-// async function refs() {
-//     const lines = await grep("gale")
-//     return lines.map(line => <div class="bb pad">{line}</div>)
-// }
-
-// async function grep(search: string) {
-//     const all = await readdir("/Users/felixmoses/Documents/journal", { recursive: true })
-
-//     const p = await Promise.all(all
-//         .filter(file => !file.startsWith("."))
-//         .filter(file => file.endsWith(".md"))
-//         .map(file => Bun.file(`/Users/felixmoses/Documents/journal/${file}`).text())
-//     )
-
-//     const refs = [] as string[]
-
-//     for (const f of p)
-//         refs.push(...f
-//             .split("\n")
-//             .filter(line => line.includes(search))
-//         )
-
-//     return refs
-// }

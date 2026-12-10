@@ -2,7 +2,7 @@ import * as time from "./utils/time.ts"
 import { range } from "./utils/math.ts"
 import { cb, get, set } from "./utils/api.ts"
 
-export function CalendarWidget({ month = "24315" }) {
+export function CalendarWidget({ month = "24324" }) {
     const m = Number(month) % 12
     const y = (Number(month) - m) / 12
     const month_date = new Date(y, m - 1, 1)
@@ -48,49 +48,12 @@ function bg(image: string, color?: string): string {
 export function ProjectsWidget() {
     const projects = [
         {
-            name: "Entrelacs",
-            url: "/project/Entrelacs",
-            bg: bg("entrelacs.png")
+            name: "Blog",
+            url: "/project/blog",
         },
         {
-            name: "Metaculus",
-            url: "/project/Metaculus",
-            bg: bg("metaculus.png")
-        },
-        {
-            name: "EA42",
-            url: "/project/ea42",
-            bg: bg("ea42.png"),
-        },
-        {
-            name: "42",
-            url: "/project/42",
-            bg: bg("e42.png", "rgba(255, 255, 255, 0.6)"),
-        },
-        {
-            name: "Pause IA",
-            url: "/project/pauseia",
-            bg: bg("pauseia.png"),
-        },
-        {
-            name: "AISC",
-            url: "/project/aisc",
-            bg: bg("aisc.png"),
-        },
-        {
-            name: "Protection Civile",
-            url: "/project/protec",
-            bg: bg("protection_civile.png", "rgba(255, 255, 255, 0.5)")
-        },
-        {
-            name: "Gale",
-            url: "/project/gale",
-            bg: bg("gale.png"),
-        },
-        {
-            name: "Untitled Pedent Game",
-            url: "/project/pedent",
-            bg: bg("eli.png", "rgba(100, 100, 200, 0.5)")
+            name: "Democracy",
+            url: "/project/democracy",
         }
     ]
 
