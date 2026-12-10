@@ -6,7 +6,7 @@ export function param(req: Request, name: string) {
 
 function get_title_from_path(path: string) {
     const timestamp = path.match(/\d\d\d\d-\d\d-\d\d/)![0]
-    return time.format_date_title(new Date(timestamp))
+    return time.format_date_title(time.parse_date_file(timestamp))
 }
 
 export function template(path: string) {

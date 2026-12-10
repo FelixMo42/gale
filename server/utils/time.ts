@@ -39,6 +39,12 @@ export function format_date_file(date: Date) {
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
 }
 
+export function parse_date_file(value: string): Date {
+    const [year, month, day] = value.split("-").map(Number)
+    // Date-only strings are parsed as UTC; calendar dates must stay local.
+    return new Date(year!, month! - 1, day!)
+}
+
 export function yesterday(date: Date=new Date()) {
     const yesterday = new Date(date)
     yesterday.setDate(date.getDate() - 1)
@@ -103,5 +109,5 @@ export function get_day(date: Date) {
 }
 
 export function get_date_from_request(req: Request) {
-    return new Date(req.url.match(/\d\d\d\d-\d\d-\d\d/)![0])
+    return parse_date_file(req.url.match(/\d\d\d\d-\d\d-\d\d/)![0])
 }
