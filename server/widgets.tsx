@@ -2,9 +2,13 @@ import * as time from "./utils/time.ts"
 import { range } from "./utils/math.ts"
 import { cb, get, set } from "./utils/api.ts"
 
-export function CalendarWidget({ month = "24324" }) {
-    const m = Number(month) % 12
-    const y = (Number(month) - m) / 12
+export function CalendarWidget({ month }: { month?: string }) {
+    const now = new Date()
+    const month_value = month === undefined
+        ? now.getFullYear() * 12 + now.getMonth() + 1
+        : Number(month)
+    const m = (month_value - 1) % 12 + 1
+    const y = (month_value - m) / 12
     const month_date = new Date(y, m - 1, 1)
     const month_offset = 1 - time.get_day(month_date)
     const month_name = month_date.toLocaleString('en-US', { month: 'long' })
@@ -21,7 +25,7 @@ export function CalendarWidget({ month = "24324" }) {
                 const date = new Date(y, m - 1, days_since_start)
                 return <a
                     class={`day ${get_calendar_day_class(date)}`}
-                    href={`/diary/${time.format_date_file(date)}`}
+                    href={`/diary/${time.format_date_file(date)}${month === undefined ? "" : `?m=${month_value}`}`}
                 >{date.getDate()}</a>
             })}
         </div>)}
