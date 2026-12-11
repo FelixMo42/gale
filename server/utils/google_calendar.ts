@@ -4,6 +4,9 @@ import { add_days, format_date_file, parse_date_file } from "./time.ts"
 
 const calendar_scope = "https://www.googleapis.com/auth/calendar.events"
 const cache_key = "google.calendar.cache"
+const tags_key = "galeTags"
+const series_tags_key = "galeSeriesTags"
+const tagged_series_key = "galeTaggedSeries"
 let revision = 0
 const calendar_id = () => process.env.GOOGLE_CALENDAR_ID || "primary"
 const base_url = () => `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendar_id())}/events`
@@ -12,7 +15,9 @@ export type CalendarEvent = {
     id: string; summary?: string; description?: string; location?: string; htmlLink?: string;
     start: { date?: string; dateTime?: string; timeZone?: string };
     end: { date?: string; dateTime?: string; timeZone?: string };
-    status?: string; recurringEventId?: string; etag?: string;
+    status?: string; recurringEventId?: string; etag?: string; eventType?: string;
+    extendedProperties?: { private?: Record<string, string>; shared?: Record<string, string> };
+    seriesTags?: string[];
 }
 type Snapshot = { start: string; days: number; events: CalendarEvent[] }
 type CalendarCache = Record<string, Snapshot>
@@ -50,16 +55,12 @@ async function check_response(response: Response) {
     if (!response.ok) throw new CalendarError("Couldn’t update Google Calendar. Try again.", 502)
 }
 
-export async function fetch_calendar_events(token: string, start: Date, days: number, request: typeof fetch = fetch) {
-    const from = parse_date_file(format_date_file(start)), to = add_days(from, days)
+async function list_calendar_events(token: string, params: Record<string, string>, request: typeof fetch) {
     const events: CalendarEvent[] = []
     let page: string | undefined
     do {
         const url = new URL(base_url())
-        url.search = new URLSearchParams({ timeMin: from.toISOString(), timeMax: to.toISOString(),
-            singleEvents: "true", orderBy: "startTime", showDeleted: "false", maxResults: "2500",
-            ...(page ? { pageToken: page } : {}),
-        }).toString()
+        url.search = new URLSearchParams({ ...params, showDeleted: "false", maxResults: "2500", ...(page ? { pageToken: page } : {}) }).toString()
         const response = await request(url, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15000) })
         await check_response(response)
         const result = await response.json() as { items?: CalendarEvent[]; nextPageToken?: string }
@@ -67,6 +68,24 @@ export async function fetch_calendar_events(token: string, start: Date, days: nu
         page = result.nextPageToken
     } while (page)
     return events
+}
+
+export async function fetch_calendar_events(token: string, start: Date, days: number, request: typeof fetch = fetch) {
+    const from = parse_date_file(format_date_file(start)), to = add_days(from, days)
+    const events = await list_calendar_events(token, {
+        timeMin: from.toISOString(), timeMax: to.toISOString(), singleEvents: "true", orderBy: "startTime",
+    }, request)
+    if (!events.some(event => event.recurringEventId)) return events
+
+    // Exceptions can have their own metadata, so read series tags from the parent events.
+    const parents = await list_calendar_events(token, {
+        singleEvents: "false", privateExtendedProperty: `${tagged_series_key}=1`,
+        fields: "items(id,recurringEventId,extendedProperties(private)),nextPageToken",
+    }, request)
+    const tags_by_parent = new Map(parents.filter(event => !event.recurringEventId)
+        .map(event => [event.id, calendar_series_tags(event)]))
+    return events.map(event => event.recurringEventId
+        ? { ...event, seriesTags: tags_by_parent.get(event.recurringEventId) } : event)
 }
 
 export async function get_calendar_events(start: Date, days: number) {
@@ -81,23 +100,68 @@ export async function get_calendar_events(start: Date, days: number) {
     return events
 }
 
-function update_cache(id: string, updated?: CalendarEvent) {
+function update_cache(id: string, updated?: CalendarEvent, whole_series = false) {
     revision++
     const cache = get<CalendarCache>(cache_key) ?? {}
     for (const [key, snapshot] of Object.entries(cache)) {
         if (!key.startsWith(`${calendar_id()}:`)) continue
+        if (whole_series && updated) {
+            const seriesTags = calendar_series_tags(updated)
+            snapshot.events = snapshot.events.map(event => event.recurringEventId === id ? { ...event, seriesTags } : event)
+            continue
+        }
+        const previous = snapshot.events.find(event => event.id === id)
         snapshot.events = snapshot.events.filter(event => event.id !== id)
         if (updated) {
             const [from, to] = event_dates(updated)
             const start = parse_date_file(snapshot.start), end = add_days(start, snapshot.days)
-            if (from < end && to > start) snapshot.events.push(updated)
+            if (from < end && to > start) {
+                const seriesTags = previous?.seriesTags ?? calendar_series_tags(updated)
+                snapshot.events.push(updated.recurringEventId ? { ...updated, seriesTags } : updated)
+            }
         }
         snapshot.events.sort((a, b) => event_dates(a)[0].getTime() - event_dates(b)[0].getTime())
     }
     set(cache_key, cache)
 }
 
-export type EventInput = { summary: string; start: string; end: string; all_day: boolean; description?: string; location?: string; id?: string; etag?: string }
+function normalize_tags(value: unknown): string[] {
+    if (!Array.isArray(value)) throw new CalendarError("Enter tags separated by commas.", 400)
+    const tags = new Map<string, string>()
+    for (const tag of value) {
+        if (typeof tag !== "string" || /[,\p{Cc}]/u.test(tag)) throw new CalendarError("Enter tags separated by commas.", 400)
+        const label = tag.trim()
+        const key = label.toLowerCase()
+        if (label && !tags.has(key)) tags.set(key, label)
+    }
+    return [...tags.values()]
+}
+
+function stored_tags(value: string | undefined) {
+    if (typeof value !== "string") return undefined
+    try { return normalize_tags(JSON.parse(value)) }
+    catch { return undefined }
+}
+
+export function calendar_event_tags(properties: CalendarEvent["extendedProperties"]) {
+    return stored_tags(properties?.private?.[tags_key])
+}
+
+function calendar_series_tags(event: CalendarEvent) {
+    return stored_tags(event.extendedProperties?.private?.[series_tags_key])
+}
+
+export type EventInput = { summary: string; start: string; end: string; all_day: boolean; description?: string; location?: string; tags?: string[]; id?: string; etag?: string }
+type TagsInput = { tags_only: true; whole_series?: true; tags: string[]; id: string; etag?: string }
+
+function tags_payload(input: unknown, whole_series = false) {
+    const tags = JSON.stringify(normalize_tags(input))
+    if (tags.length > 1024) throw new CalendarError("The event tags are too long. Shorten or remove a tag.", 400)
+    const properties: Record<string, string> = whole_series
+        ? { [series_tags_key]: tags, [tagged_series_key]: "1" } : { [tags_key]: tags }
+    return { extendedProperties: { private: properties } }
+}
+
 export function event_payload(input: EventInput) {
     if (!input || typeof input.summary !== "string" || !input.summary.trim() || input.summary.length > 1024 || typeof input.start !== "string" || typeof input.end !== "string" || typeof input.all_day !== "boolean") {
         throw new CalendarError("Enter an event name, start, and end.", 400)
@@ -117,24 +181,55 @@ export function event_payload(input: EventInput) {
         start = { dateTime: from.toISOString() }
         end = { dateTime: to.toISOString() }
     }
-    return { summary: input.summary.trim(), description: input.description ?? "", location: input.location ?? "", start, end }
+    const payload = { summary: input.summary.trim(), description: input.description ?? "", location: input.location ?? "", start, end }
+    return input.tags === undefined ? payload : { ...payload, ...tags_payload(input.tags) }
 }
 
-export async function write_calendar_event(token: string, method: "POST" | "PATCH" | "DELETE", input: EventInput, request: typeof fetch = fetch) {
+async function fetch_calendar_event(token: string, id: string, request: typeof fetch) {
+    const response = await request(`${base_url()}/${encodeURIComponent(id)}`, {
+        headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15000),
+    })
+    await check_response(response)
+    return await response.json() as CalendarEvent
+}
+
+export async function write_calendar_event(token: string, method: "POST" | "PATCH" | "DELETE", input: EventInput | TagsInput, request: typeof fetch = fetch) {
     if (method !== "POST" && (typeof input?.id !== "string" || !input.id)) throw new CalendarError("Choose an event.", 400)
-    const payload = method === "DELETE" ? undefined : event_payload(input)
-    if (method === "POST" && (typeof input.id !== "string" || !/^[0-9a-v]{5,1024}$/.test(input.id))) throw new CalendarError("Invalid new event identifier.", 400)
-    const url = `${base_url()}${method === "POST" ? "" : `/${encodeURIComponent(input.id!)}`}`
+    if (method === "POST" && (typeof input?.id !== "string" || !/^[0-9a-v]{5,1024}$/.test(input.id))) throw new CalendarError("Invalid new event identifier.", 400)
+    const whole_series = method === "PATCH" && "tags_only" in input && input.whole_series === true
+    let target_id = input.id
+    let etag = input.etag
+    let payload: ReturnType<typeof event_payload> | ReturnType<typeof tags_payload> | undefined
+    if (method !== "DELETE") {
+        if ("tags_only" in input) {
+            if (method !== "PATCH" || input.tags_only !== true) throw new CalendarError("Choose an existing event to tag.", 400)
+            payload = tags_payload(input.tags, whole_series)
+            if (whole_series) {
+                const occurrence = await fetch_calendar_event(token, input.id, request)
+                if (!occurrence.recurringEventId) throw new CalendarError("Choose a recurring event to tag its whole series.", 400)
+                const parent = await fetch_calendar_event(token, occurrence.recurringEventId, request)
+                target_id = occurrence.recurringEventId
+                etag = parent.etag
+            }
+        } else {
+            payload = event_payload(input)
+        }
+    }
+    const url = `${base_url()}${method === "POST" ? "" : `/${encodeURIComponent(target_id!)}`}${whole_series ? "?sendUpdates=none" : ""}`
     const response = await request(url, { method,
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...(input.etag ? { "If-Match": input.etag } : {}) },
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...(etag ? { "If-Match": etag } : {}) },
         body: payload ? JSON.stringify({ ...payload, ...(method === "POST" ? { id: input.id } : {}) }) : undefined,
         signal: AbortSignal.timeout(15000),
     })
     // Retrying creation with the same generated ID must not duplicate the event.
     if (method === "POST" && response.status === 409) {
-        const existing = await request(`${base_url()}/${encodeURIComponent(input.id!)}`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15000) })
-        await check_response(existing)
-        return await existing.json() as CalendarEvent
+        return fetch_calendar_event(token, input.id!, request)
+    }
+    if (method === "PATCH" && "tags_only" in input && response.status === 400) {
+        const failure = await response.json().catch(() => undefined) as { error?: { errors?: { reason?: string }[] } } | undefined
+        if (failure?.error?.errors?.some(error => error.reason === "eventTypeRestriction")) {
+            throw new CalendarError("Google Calendar blocks private tag changes on this event because of its event settings.", 422)
+        }
     }
     await check_response(response)
     return method === "DELETE" ? undefined : await response.json() as CalendarEvent
@@ -146,10 +241,11 @@ export async function calendar_event_request(req: Request) {
     if (req.headers.get("origin") !== new URL(req.url).origin) return new Response(null, { status: 403, headers })
     try {
         if (!calendar_connected()) throw new CalendarError("Reconnect Google Calendar to allow editing.", 403)
-        const input = await req.json() as EventInput
+        const input = await req.json() as EventInput | TagsInput
         const connection = google_connection_version()
         const event = await write_calendar_event(await access_token(), req.method as "POST" | "PATCH" | "DELETE", input)
-        if (connection === google_connection_version()) update_cache(event?.id ?? input.id!, event)
+        const whole_series = req.method === "PATCH" && "tags_only" in input && input.whole_series === true
+        if (connection === google_connection_version()) update_cache(event?.id ?? input.id!, event, whole_series)
         return Response.json({ event }, { headers })
     } catch (error) {
         return Response.json({ error: error instanceof CalendarError ? error.message : "Couldn’t save the event. Try again." }, {

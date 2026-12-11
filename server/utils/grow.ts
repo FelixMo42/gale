@@ -3,6 +3,10 @@ import { format_date_file, yesterday } from "./time.ts"
 
 const day_key = (date: Date) => `grow.completions.${format_date_file(date)}`
 
+export function get_tasks_completed_today(date = new Date()) {
+    return get<string[]>(day_key(date))?.length ?? 0
+}
+
 export function record_task_completion(list: string, task: string, date = new Date()) {
     const key = day_key(date)
     const completed = new Set(get<string[]>(key) ?? [])

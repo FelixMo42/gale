@@ -22,7 +22,7 @@ Click the day count at the right of a task to mark it complete in Google Tasks.
 Press **Cmd+T** to add and focus a new task. **Cmd+Enter** also works in browsers
 that reserve Cmd+T for opening a new tab (Ctrl works in place of Cmd).
 Enter or clicking away saves the new task to your first Google task list and
-the top of the panel; Escape cancels an unsaved task.
+places it at the bottom of the panel. Escape cancels an unsaved task.
 Drag the day count to reorder tasks. This panel order is saved locally across
 all lists and survives reloads; it does not change the order in Google's apps.
 
@@ -30,6 +30,7 @@ The green **Grow** tracker automatically counts consecutive days with at least
 three distinct tasks completed in Gale. It advances once per qualifying day and
 resets after a missed day. Today's goal remains open until local midnight.
 Clicking Grow does nothing. Failed completion requests do not count.
+The tasks panel also shows how many tasks you have finished today.
 
 1. Create a project in [Google Cloud Console](https://console.cloud.google.com/) and enable the **Google Tasks API**.
 2. Configure the OAuth consent screen. For an External app in Testing, add your Google account as a test user.
@@ -66,6 +67,13 @@ Click an empty time slot to create an event. Click an event to edit its
 name, times, location, or notes, or to delete it. Recurring-event edits and
 deletions apply to the selected occurrence. All-day end dates in Gale include
 the last day; Google receives the correct exclusive end date.
+
+Enter tags separated by commas in the event editor. Gale stores them with the
+event as private Google Calendar metadata. The first tag with a background image
+sets the image. Older events keep their title-based image until you save their
+tags. For a recurring event, click **Save** for this occurrence or **Saves** to
+apply the tags to the whole series. Series tags take priority when choosing a
+background. Clear the Tags field and use the button for the scope you want to clear.
 
 Day and week views refresh every minute and keep local snapshots for quick
 page opens and temporary outages. Google Calendar remains the source of truth.

@@ -8,11 +8,13 @@ add_page("/agenda", (req: Request) => {
     let date = new Date()
     try { if (value) date = parse_calendar_date(value) } catch { return "Invalid calendar date" }
     const start = get_start_of_week(date)
-    return page("agenda", <main class="full col pad gap">
+    const previous_week = `?date=${format_date_file(add_days(start, -7))}`
+    const next_week = `?date=${format_date_file(add_days(start, 7))}`
+    return page("agenda", <main class="full col pad gap" data-previous-week={previous_week} data-next-week={next_week}>
         <nav class="gcal-navigation">
-            <a href={`?date=${format_date_file(add_days(start, -7))}`}>Previous week</a>
+            <a href={previous_week}>Previous week</a>
             <a href={`/diary/${format_date_file(new Date())}`}>Today</a>
-            <a href={`?date=${format_date_file(add_days(start, 7))}`}>Next week</a>
+            <a href={next_week}>Next week</a>
         </nav>
         <GoogleCalendarWidget date={start} days={7} />
     </main>)

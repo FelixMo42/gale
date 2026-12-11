@@ -165,14 +165,15 @@ export async function create_google_task(title: string) {
         list = { ...first, tasks: [] }
     }
     const task = await insert_google_task(token, list.id, title)
-    const cached = get_cached_tasks()
+    const cached = get_cached_tasks().map(item => item.id === list.id
+        ? { ...item, tasks: item.tasks.filter(existing => existing.id !== task.id) } : item)
     const order = get_ordered_tasks(cached).map(item => ({ list: item.list, task: item.task.id }))
     const updated = cached.some(item => item.id === list.id)
-        ? cached.map(item => item.id === list.id ? { ...item, tasks: [task, ...item.tasks] } : item)
+        ? cached.map(item => item.id === list.id ? { ...item, tasks: [...item.tasks, task] } : item)
         : [...cached, { ...list, tasks: [task] }]
     tasks_version++
     set(cache_key, updated)
-    set(order_key, [{ list: list.id, task: task.id }, ...order])
+    set(order_key, [...order, { list: list.id, task: task.id }])
     return { list: list.id, task }
 }
 
@@ -289,7 +290,10 @@ export function connect_google_tasks(req: Request) {
     const url = new URL("https://accounts.google.com/o/oauth2/v2/auth")
     url.search = new URLSearchParams({
         client_id: credentials.client_id, redirect_uri: credentials.redirect_uri,
-        response_type: "code", scope: new URL(req.url).searchParams.has("calendar") ? `${scope} https://www.googleapis.com/auth/calendar.events` : scope,
+        response_type: "code", scope: [scope,
+            ...(new URL(req.url).searchParams.has("calendar") ? ["https://www.googleapis.com/auth/calendar.events"] : []),
+            ...(new URL(req.url).searchParams.has("gmail") ? ["https://www.googleapis.com/auth/gmail.readonly"] : []),
+        ].join(" "),
         access_type: "offline", prompt: "consent", state, include_granted_scopes: "true",
     }).toString()
     return new Response(null, { status: 302, headers: { Location: url.toString(), "Set-Cookie": cookie(state, 600), "Cache-Control": "no-store" } })
@@ -315,6 +319,7 @@ export async function google_tasks_callback(req: Request) {
         tasks_version++
         set(cache_key, [])
         set("google.calendar.cache", {})
+        set("google.gmail.inbox", [])
         return new Response(null, { status: 302, headers: { ...headers, Location: saved.return_to } })
     } catch {
         return new Response("Could not connect Google Tasks. Please try again.", { status: 502, headers })

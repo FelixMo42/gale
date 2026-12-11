@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { tmpdir } from "node:os"
 
-test("Calendar snapshots persist and follow event creation, date changes, deletion, and outages", () => {
+test("Calendar snapshots persist and follow event changes, series tags, and outages", () => {
     const directory = mkdtempSync(join(tmpdir(), "gale-calendar-cache-"))
     copyFileSync(new URL("../../tsconfig.json", import.meta.url), join(directory, "tsconfig.json"))
     const imports = `
@@ -46,6 +46,48 @@ test("Calendar snapshots persist and follow event creation, date changes, deleti
             }));
             assert.equal(response.status, 200);
             assert.deepEqual(cached_calendar_events(week, 7), []);
+        `)
+        run(`
+            const parent = { id: "series", etag: '"parent-v1"', start: { date: "2026-10-15" }, end: { date: "2026-10-16" } };
+            const first = { id: "series_first", recurringEventId: parent.id, etag: '"instance-v1"', start: { date: "2026-12-10" }, end: { date: "2026-12-11" } };
+            const second = { ...first, id: "series_second", start: { date: "2026-12-11" }, end: { date: "2026-12-12" }, extendedProperties: { private: { galeTags: '["meeting"]' } } };
+            const unrelated = { ...second, id: "other", recurringEventId: undefined };
+            let properties;
+            let patches = 0;
+            globalThis.fetch = async (input, options) => {
+                const url = new URL(input);
+                if (options.method === "PATCH") {
+                    assert.ok(url.pathname.endsWith("/series"));
+                    assert.equal(url.searchParams.get("sendUpdates"), "none");
+                    assert.equal(new Headers(options.headers).get("If-Match"), parent.etag);
+                    properties = { private: { galeSeriesTags: patches++ === 0 ? '["rats"]' : '[]', galeTaggedSeries: "1" } };
+                    assert.deepEqual(JSON.parse(options.body), { extendedProperties: properties });
+                    return Response.json({ ...parent, extendedProperties: properties });
+                }
+                if (url.pathname.endsWith("/series_first")) return Response.json(first);
+                if (url.pathname.endsWith("/series")) return Response.json(parent);
+                if (url.searchParams.get("singleEvents") === "false") {
+                    assert.equal(url.searchParams.get("privateExtendedProperty"), "galeTaggedSeries=1");
+                    return Response.json({ items: properties ? [{ ...parent, extendedProperties: properties }] : [] });
+                }
+                const items = url.searchParams.get("timeMin") === day.toISOString() ? [first] : [first, second, unrelated];
+                return Response.json({ items });
+            };
+            await get_calendar_events(day, 1);
+            await get_calendar_events(week, 7);
+            const save = tags => calendar_event_request(new Request("http://localhost:8042/api/google/calendar/events", {
+                method: "PATCH", headers: { Origin: "http://localhost:8042", "Content-Type": "application/json" },
+                body: JSON.stringify({ id: first.id, etag: first.etag, tags_only: true, whole_series: true, tags }),
+            }));
+            assert.equal((await save(["rats"])).status, 200);
+            assert.deepEqual(cached_calendar_events(day, 1)[0].seriesTags, ["rats"]);
+            const refreshed = await get_calendar_events(week, 7);
+            assert.deepEqual(refreshed.find(e => e.id === second.id).seriesTags, ["rats"]);
+            assert.deepEqual(refreshed.find(e => e.id === second.id).extendedProperties, second.extendedProperties);
+            assert.equal(refreshed.find(e => e.id === unrelated.id).seriesTags, undefined);
+            assert.equal((await save([])).status, 200);
+            assert.deepEqual(cached_calendar_events(week, 7).find(e => e.id === second.id).seriesTags, []);
+            assert.equal(patches, 2);
         `)
     } finally { rmSync(directory, { recursive: true, force: true }) }
 })

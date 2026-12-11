@@ -159,7 +159,7 @@
         status.setAttribute("role", "status")
         status.setAttribute("aria-live", "polite")
         item.append(input, age, status)
-        section.querySelector("ul").prepend(item)
+        section.querySelector("ul").append(item)
         input.focus()
         resize(input)
         input.scrollIntoView({ block: "nearest" })

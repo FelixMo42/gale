@@ -93,10 +93,10 @@ test("tasks persist across page opens and restarts, including edits and refresh 
             globalThis.fetch = async () => Response.json({ id: "created", title: "New task", status: "needsAction" });
             const result = await create_google_task("New task");
             assert.equal(result.list, "one");
-            assert.deepEqual(get_ordered_tasks(get_cached_tasks()).map(item => item.task.title), ["New task", "B", "Other A", "A"]);
+            assert.deepEqual(get_ordered_tasks(get_cached_tasks()).map(item => item.task.title), ["B", "Other A", "A", "New task"]);
         `)
         run(`
-            assert.equal(get_ordered_tasks(get_cached_tasks())[0].task.id, "created");
+            assert.equal(get_ordered_tasks(get_cached_tasks()).at(-1).task.id, "created");
             set("google.tasks.cache", []);
             let calls = 0;
             globalThis.fetch = async (url, options) => {

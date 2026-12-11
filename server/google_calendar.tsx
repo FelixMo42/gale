@@ -1,4 +1,4 @@
-import { cached_calendar_events, calendar_connected, event_dates, events_on_day, get_calendar_events, parse_calendar_date, type CalendarEvent } from "./utils/google_calendar.ts"
+import { cached_calendar_events, calendar_connected, calendar_event_tags, event_dates, events_on_day, get_calendar_events, parse_calendar_date, type CalendarEvent } from "./utils/google_calendar.ts"
 import { add_days, format_date_file } from "./utils/time.ts"
 import { range } from "./utils/math.ts"
 
@@ -24,11 +24,63 @@ export function layout_day_events(events: CalendarEvent[], day: Date) {
     return blocks
 }
 
+const white_tint = "rgba(255, 255, 255, 0.5)"
+const social_tint = "rgba(0, 0, 155, 0.4)"
+const green_tint = "rgba(0, 155, 0, 0.4)"
+const dark_green_tint = "#00452699"
+const event_images: { tags: string[]; image: string; tint?: string; filter?: string; placement?: string; zoom?: number; exact_title?: boolean }[] = [
+    { tags: ["wake up"], image: "sun.png", exact_title: true },
+    { tags: ["go to sleep"], image: "night.png", exact_title: true },
+    { tags: ["train", "drive", "bus"], image: "rail.png", placement: "repeat-y right center / 50%" },
+    { tags: ["writers block"], image: "books.png", tint: "rgba(255, 255, 0, 0.5)" },
+    { tags: ["exercise", "exersize"], image: "heart.jpg", tint: white_tint },
+    { tags: ["42"], image: "e42.png", tint: white_tint },
+    { tags: ["pse1", "pc"], image: "protection_civile.png", tint: white_tint },
+    { tags: ["work"], image: "work.png", tint: dark_green_tint },
+    { tags: ["lunch", "dinner"], image: "food.png", tint: green_tint },
+    { tags: ["meeting"], image: "meeting.png", tint: "rgba(255, 0, 0, 0.6)" },
+    { tags: ["baby"], image: "charles.png", tint: social_tint },
+    { tags: ["rats"], image: "/static/event-backgrounds/wallhaven-d85qlj.jpg", tint: "rgba(0, 0, 155, 0.3)", filter: "brightness(1.12)", exact_title: true },
+    { tags: ["media"], image: "/static/event-backgrounds/degas-ballet-rehearsal.jpg", tint: social_tint, exact_title: true },
+    { tags: ["party"], image: "/static/event-backgrounds/feast-of-saint-nicholas.jpg", tint: social_tint, exact_title: true },
+    { tags: ["nana"], image: "/static/event-backgrounds/nana-feast-prep.jpg", tint: dark_green_tint, placement: "no-repeat 34% 34% / cover", zoom: 1.5, exact_title: true },
+    ...["eli", "kate", "max", "miles", "mallika"].map(name => ({
+        tags: [name], image: `${name}.png`, tint: social_tint,
+    })),
+]
+
+function legacy_event_tags(summary: string) {
+    const name = summary.trim().toLowerCase()
+    for (const { tags, exact_title } of event_images) {
+        const tag = tags.find(tag => exact_title ? name === tag : name.includes(tag))
+        if (tag) return [tag]
+    }
+    return []
+}
+
+function event_background_style(tags: string[]) {
+    for (const tag of tags) {
+        const match = event_images.find(entry => entry.tags.includes(tag.toLowerCase()))
+        if (!match) continue
+        const { image, tint, filter, zoom, placement = "no-repeat center / cover" } = match
+        const image_url = image.startsWith("/") ? image : `/fs/.hidden/images/${image}`
+        const background = `#e3eef6 url(${image_url}) ${placement}`
+        return {
+            "--gcal-event-background": tint ? `linear-gradient(${tint}, ${tint}), ${background}` : background,
+            ...(filter ? { "--gcal-event-background-filter": filter } : {}),
+            ...(zoom ? { "--gcal-event-background-zoom": zoom } : {}),
+        }
+    }
+}
+
 function EventButton({ event, style }: { event: CalendarEvent; style: JSX.CSSProperties }) {
     const [start, end] = event_dates(event)
     const clock = (date: Date) => date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
-    return <button type="button" class="gcal-event" style={style}
-        data-calendar-event={JSON.stringify(event)} title={event.summary ?? "Busy"}>
+    const { extendedProperties, seriesTags, ...editor_event } = event
+    const tags = calendar_event_tags(extendedProperties) ?? (seriesTags === undefined ? legacy_event_tags(event.summary ?? "") : [])
+    const event_style = { ...style, ...event_background_style([...(seriesTags ?? []), ...tags]) }
+    return <button type="button" class="gcal-event" style={event_style}
+        data-calendar-event={JSON.stringify({ ...editor_event, tags, seriesTags })} title={event.summary ?? "Busy"}>
         <span safe>{event.summary || "Busy"}</span>
         <span class="gcal-event-time" safe>{clock(start)}–{clock(end)}</span>
     </button>
@@ -40,7 +92,8 @@ function DayColumn({ date, events, show_heading }: { date: Date; events: Calenda
         <div class="gcal-track" data-date={format_date_file(date)}>
             {layout_day_events(events, date).map(block => <EventButton event={block.event} style={{
                 top: `${block.start / 1440 * 100}%`, height: `${(block.end - block.start) / 1440 * 100}%`,
-                left: `${block.lane / block.lanes * 100}%`, width: `calc(${100 / block.lanes}% - 2px)`,
+                left: `${block.lane / block.lanes * 100}%`,
+                width: block.lane === block.lanes - 1 ? `${100 / block.lanes}%` : `calc(${100 / block.lanes}% - 2px)`,
             }} />)}
         </div>
     </div>
@@ -99,16 +152,18 @@ export function CalendarEventDialog() {
     return <dialog id="calendar-event-dialog"><form id="calendar-event-form">
         <h2 id="calendar-event-heading">New event</h2>
         <label>Name<input name="summary" required maxlength={1024} /></label>
+        <label>Tags (comma-separated)<input name="tags" placeholder="exercise, outdoors" maxlength={1024} /></label>
         <label class="gcal-checkbox"><input type="checkbox" name="all_day" />All day</label>
         <label>Start<input type="datetime-local" name="start" required /></label>
         <label>End<input type="datetime-local" name="end" required /></label>
         <p class="gcal-date-hint" hidden>For all-day events, include the last day in the end date.</p>
         <label>Location<input name="location" maxlength={1000} /></label>
         <label>Notes<textarea name="description" maxlength={8000} rows={3}></textarea></label>
-        <p class="gcal-recurring-hint" hidden>Changes apply to this occurrence.</p>
+        <p class="gcal-recurring-hint" hidden>Saves applies tags to the whole series. Use Save for edits to this occurrence.</p>
         <p class="gcal-form-error" role="alert"></p>
         <div class="gcal-form-actions"><button type="button" data-calendar-delete hidden>Delete</button><span class="flex"></span>
             <button type="button" data-calendar-cancel>Cancel</button><button type="submit">Save</button>
+            <button type="submit" data-calendar-save-series formnovalidate hidden>Saves</button>
         </div>
     </form></dialog>
 }
