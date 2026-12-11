@@ -1,6 +1,7 @@
 import * as time from "./utils/time.ts"
 import { range } from "./utils/math.ts"
 import { cb, get, set } from "./utils/api.ts"
+import { get_grow_streak } from "./utils/grow.ts"
 
 export function CalendarWidget({ month }: { month?: string }) {
     const now = new Date()
@@ -111,18 +112,17 @@ function habit_toggle(name: string) {
 }
 
 const click_yoga = cb(() => String(habit_toggle("yoga")))
-const click_grow = cb(() => String(habit_toggle("grow")))
 const click_live = cb(() => String(habit_toggle("live")))
 
 export function HabitWidget() {
-    const style = (bg: string) => ({
+    const style = (bg: string, clickable = true) => ({
         background: `url(/fs/.hidden/images/${bg})`,
         backgroundSize: "cover",
         backgroundPosition: "center",
         color: "black",
         padding: "5px",
         textAlign: "center",
-        cursor: "pointer",
+        cursor: clickable ? "pointer" : "default",
     } as JSX.CSSProperties)
 
     return <article>
@@ -134,9 +134,11 @@ export function HabitWidget() {
             >{habit_streak("yoga")}</a>
             <div
                 class="flex"
-                style={style("garden.png")}
-                hx-get={click_grow}
-            >{habit_streak("grow")}</div>
+                style={style("garden.png", false)}
+                title="Consecutive days completing at least three tasks"
+                hx-get="/api/habits/grow"
+                hx-trigger="every 60s, tasks-completed from:body"
+            >{get_grow_streak()}</div>
             <div
                 class="flex"
                 style={style("water.png")}

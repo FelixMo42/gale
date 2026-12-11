@@ -4,6 +4,7 @@ import { CalendarWidget } from "./widgets.tsx"
 import { GoogleTasksWidget, google_tasks_content } from "./google_tasks.tsx"
 import { connect_google_tasks, google_tasks_callback, rename_task_request, complete_task_request, reorder_tasks_request, create_task_request } from "./utils/google_tasks.ts"
 import { api } from "./utils/api.ts"
+import { get_grow_streak } from "./utils/grow.ts"
 import { search_results } from "./search.tsx"
 import { get_path, open, param, template } from "./utils/misc.ts"
 import { html, page, PAGES } from "./utils/page.tsx"
@@ -16,6 +17,11 @@ Bun.serve({
     port: 8042,
     routes: {
         ...PAGES,
+        "/api/habits/grow": async () => {
+            const response = await html(String(get_grow_streak()))
+            response.headers.set("Cache-Control", "no-store")
+            return response
+        },
         "/auth/google": connect_google_tasks,
         "/auth/google/callback": google_tasks_callback,
         "/api/google/tasks/rename": (req) => rename_task_request(req),

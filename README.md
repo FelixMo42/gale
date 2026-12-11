@@ -26,6 +26,11 @@ the top of the panel; Escape cancels an unsaved task.
 Drag the day count to reorder tasks. This panel order is saved locally across
 all lists and survives reloads; it does not change the order in Google's apps.
 
+The green **Grow** tracker automatically counts consecutive days with at least
+three distinct tasks completed in Gale. It advances once per qualifying day and
+resets after a missed day. Today's goal remains open until local midnight.
+Clicking Grow does nothing. Failed completion requests do not count.
+
 1. Create a project in [Google Cloud Console](https://console.cloud.google.com/) and enable the **Google Tasks API**.
 2. Configure the OAuth consent screen. For an External app in Testing, add your Google account as a test user.
 3. Create an OAuth client with type **Web application** and register `http://localhost:8042/auth/google/callback` as an authorized redirect URI.

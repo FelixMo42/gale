@@ -192,6 +192,7 @@
             const result = await response.json()
             if (!response.ok) throw new Error(result.error || "Couldn’t complete the task. Try again.")
             taskVersion++
+            document.body.dispatchEvent(new Event("tasks-completed", { bubbles: true }))
             const section = item.closest(".task-list")
             item.remove()
             if (!section.querySelector("li")) section.remove()

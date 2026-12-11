@@ -10,7 +10,8 @@ test("tasks persist across page opens and restarts, including edits and refresh 
     copyFileSync(new URL("../../tsconfig.json", import.meta.url), join(directory, "tsconfig.json"))
     const imports = `
         import { strict as assert } from "node:assert";
-        import { set } from ${JSON.stringify(fileURLToPath(new URL("./api.ts", import.meta.url)))};
+        import { get, set } from ${JSON.stringify(fileURLToPath(new URL("./api.ts", import.meta.url)))};
+        import { format_date_file } from ${JSON.stringify(fileURLToPath(new URL("./time.ts", import.meta.url)))};
         import { get_open_tasks, get_cached_tasks, get_ordered_tasks, reorder_tasks_request, rename_google_task, complete_google_task, create_google_task } from ${JSON.stringify(fileURLToPath(new URL("./google_tasks.ts", import.meta.url)))};
         import { GoogleTasksWidget } from ${JSON.stringify(fileURLToPath(new URL("../google_tasks.tsx", import.meta.url)))};
     `
@@ -48,9 +49,11 @@ test("tasks persist across page opens and restarts, including edits and refresh 
             assert.ok(String(GoogleTasksWidget()).includes("Renamed"));
             globalThis.fetch = async () => new Response(null, { status: 500 });
             await assert.rejects(complete_google_task("list", "task"));
+            assert.equal(get("grow.completions." + format_date_file(new Date())), undefined);
             assert.equal(get_cached_tasks()[0].tasks[0].title, "Renamed");
             globalThis.fetch = async () => Response.json({ id: "task", status: "completed" });
             await complete_google_task("list", "task");
+            assert.equal(get("grow.completions." + format_date_file(new Date())).length, 1);
             assert.deepEqual(get_cached_tasks()[0].tasks, []);
             assert.ok(!String(GoogleTasksWidget()).includes("textarea"));
             globalThis.fetch = async () => Response.json({ items: [] });

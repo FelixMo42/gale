@@ -1,4 +1,5 @@
 import { get, set } from "./api.ts"
+import { record_task_completion } from "./grow.ts"
 
 const scope = "https://www.googleapis.com/auth/tasks"
 const token_key = "google.tasks.tokens"
@@ -211,6 +212,7 @@ export async function patch_task_complete(token: string, list: string, task: str
 export async function complete_google_task(list: string, task: string) {
     if (!google_tasks_writable()) throw new TaskEditError("Reconnect Google Tasks to allow editing.", 403)
     await patch_task_complete(await access_token(), list, task)
+    record_task_completion(list, task)
     tasks_version++
     set(cache_key, get_cached_tasks().map(cached => cached.id === list ? {
         ...cached, tasks: cached.tasks.filter(item => item.id !== task),
