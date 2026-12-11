@@ -27,6 +27,7 @@ window.addEventListener("load", () => {
 
     document.addEventListener('keydown', (event) => {
         if ((event.ctrlKey || event.metaKey) && event.key in keybindings) {
+            event.stopPropagation()
             keybindings[event.key](event)
         }
 
@@ -35,7 +36,7 @@ window.addEventListener("load", () => {
 
             if (modal.open) modal.close()
         }
-    })
+    }, true)
 })
 
 async function search(q = "") {
@@ -57,6 +58,10 @@ function getCurrentSearchList() {
 }
 
 const keybindings = {
+    "h": (event) => {
+        event.preventDefault()
+        window.location.href = `/diary/${formatDateFile(new Date())}`
+    },
     "p": (event) => {
         event.preventDefault()
         const modal = document.querySelector("dialog")

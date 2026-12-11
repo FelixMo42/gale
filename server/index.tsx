@@ -1,6 +1,8 @@
 import { file } from "bun"
 import * as time from "./utils/time.ts"
-import { CalendarWidget, ProjectsWidget } from "./widgets.tsx"
+import { CalendarWidget } from "./widgets.tsx"
+import { GoogleTasksWidget, google_tasks_content } from "./google_tasks.tsx"
+import { connect_google_tasks, google_tasks_callback, rename_task_request, complete_task_request, reorder_tasks_request, create_task_request } from "./utils/google_tasks.ts"
 import { api } from "./utils/api.ts"
 import { search_results } from "./search.tsx"
 import { get_path, open, param, template } from "./utils/misc.ts"
@@ -14,6 +16,17 @@ Bun.serve({
     port: 8042,
     routes: {
         ...PAGES,
+        "/auth/google": connect_google_tasks,
+        "/auth/google/callback": google_tasks_callback,
+        "/api/google/tasks/rename": (req) => rename_task_request(req),
+        "/api/google/tasks/complete": (req) => complete_task_request(req),
+        "/api/google/tasks/reorder": reorder_tasks_request,
+        "/api/google/tasks/create": (req) => create_task_request(req),
+        "/api/google/tasks": async (req) => {
+            const response = await html(google_tasks_content(req))
+            response.headers.set("Cache-Control", "no-store")
+            return response
+        },
         "/": (req) => Response.redirect(`/diary/${time.format_date_file(new Date())}`),
         "/static/*": (req) => new Response(file(get_path(req))),
         "/fs/*": {
@@ -39,7 +52,7 @@ Bun.serve({
         return html(page(req.url.split("/").at(-1)!, <>
             <aside>
                 <CalendarWidget month={param(req, "m")} />
-                <ProjectsWidget />
+                <GoogleTasksWidget />
             </aside>
             <main>
                 <div

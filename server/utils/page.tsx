@@ -27,6 +27,7 @@ export async function page(title: string, body: string | Promise<string>) {
             <script src="/static/agenda.js"></script>
             <script src="/static/modal.js"></script>
             <script src="/static/htmx.min.js"></script>
+            <script src="/static/google_tasks.js"></script>
         </head>
         <body>{await body}</body>
         <dialog>
