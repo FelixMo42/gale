@@ -6,6 +6,7 @@ const token_key = "google.tasks.tokens"
 const cache_key = "google.tasks.cache"
 const order_key = "google.tasks.order"
 let tasks_version = 0
+let connection_version = 0
 type Tokens = { access_token: string; refresh_token?: string; expires_at: number; scope?: string }
 export type GoogleTask = { id: string; title: string; status: string; updated?: string; due?: string; notes?: string; deleted?: boolean; hidden?: boolean }
 export type GoogleTaskList = { id: string; title: string; tasks: GoogleTask[] }
@@ -65,6 +66,12 @@ export function google_tasks_writable() {
     return get<Tokens>(token_key)?.scope?.split(" ").includes(scope) ?? false
 }
 
+export function google_has_scope(value: string) {
+    return get<Tokens>(token_key)?.scope?.split(" ").includes(value) ?? false
+}
+
+export function google_connection_version() { return connection_version }
+
 async function exchange(parameters: Record<string, string>): Promise<Tokens> {
     const response = await fetch("https://oauth2.googleapis.com/token", {
         method: "POST",
@@ -77,7 +84,7 @@ async function exchange(parameters: Record<string, string>): Promise<Tokens> {
 }
 
 let refreshing: Promise<Tokens> | undefined
-async function access_token() {
+export async function access_token() {
     const tokens = get<Tokens>(token_key)
     if (!tokens?.refresh_token) throw new Error("Connect Google Tasks to see your open tasks.")
     if (tokens.expires_at > Date.now() + 60000) return tokens.access_token
@@ -282,7 +289,8 @@ export function connect_google_tasks(req: Request) {
     const url = new URL("https://accounts.google.com/o/oauth2/v2/auth")
     url.search = new URLSearchParams({
         client_id: credentials.client_id, redirect_uri: credentials.redirect_uri,
-        response_type: "code", scope, access_type: "offline", prompt: "consent", state,
+        response_type: "code", scope: new URL(req.url).searchParams.has("calendar") ? `${scope} https://www.googleapis.com/auth/calendar.events` : scope,
+        access_type: "offline", prompt: "consent", state, include_granted_scopes: "true",
     }).toString()
     return new Response(null, { status: 302, headers: { Location: url.toString(), "Set-Cookie": cookie(state, 600), "Cache-Control": "no-store" } })
 }
@@ -303,9 +311,10 @@ export async function google_tasks_callback(req: Request) {
         const tokens = await exchange({ grant_type: "authorization_code", code })
         if (!tokens.refresh_token) throw new Error("Missing refresh token")
         set(token_key, tokens)
+        connection_version++
         tasks_version++
         set(cache_key, [])
-        set(order_key, [])
+        set("google.calendar.cache", {})
         return new Response(null, { status: 302, headers: { ...headers, Location: saved.return_to } })
     } catch {
         return new Response("Could not connect Google Tasks. Please try again.", { status: 502, headers })

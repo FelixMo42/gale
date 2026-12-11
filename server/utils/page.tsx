@@ -1,3 +1,5 @@
+import { CalendarEventDialog } from "../google_calendar.tsx"
+
 export const PAGES: {
     [key: string]: ((req: Request) => Promise<Response>)
 } = {}
@@ -24,13 +26,13 @@ export async function page(title: string, body: string | Promise<string>) {
             <link rel="stylesheet" href="/static/editor.css" />
 
             <script src="/static/editor.js"></script>
-            <script src="/static/agenda.js"></script>
             <script src="/static/modal.js"></script>
             <script src="/static/htmx.min.js"></script>
             <script src="/static/google_tasks.js"></script>
+            <script src="/static/google_calendar.js"></script>
         </head>
-        <body>{await body}</body>
-        <dialog>
+        <body>{await body}<CalendarEventDialog /></body>
+        <dialog id="search-dialog">
             <input></input>
             <div id="results"></div>
         </dialog>

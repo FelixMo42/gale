@@ -73,29 +73,6 @@ export function ProjectsWidget() {
     </article>
 }
 
-export function AgendaWidget({ date = new Date() }) {
-    const start_h = 8
-    const end_h = 24
-
-    return <article class="flex row relative">
-        <div class="col agenda-col">
-            {range(end_h - start_h, start_h).map(hour =>
-                <div class="flex row agenda-row">
-                    <div class="agenda-time">{hour}</div>
-                </div>
-            )}
-        </div>
-        <div class="flex col">
-            <div
-                class="editor agenda"
-                contenteditable="true"
-                data-file={`/fs/.hidden/agenda/${time.format_date_file(date)}.md`}
-                data-date={time.format_date_file(date)}
-            ></div>
-        </div>
-    </article>
-}
-
 function habit_streak(name: string, date = new Date()) {
     return (
         get<number>(`habit.${name}.${time.format_date_file(time.today(date))}`) ??

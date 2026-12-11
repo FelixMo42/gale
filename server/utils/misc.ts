@@ -10,8 +10,6 @@ function get_title_from_path(path: string) {
 }
 
 export function template(path: string) {
-    if (path.startsWith(".hidden/agenda/"))
-        return `wake up\n---\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\ngo to sleep\n---`
     if (path.startsWith("diary/"))
         return `# ${get_title_from_path(path)}\n\n`
     return ""

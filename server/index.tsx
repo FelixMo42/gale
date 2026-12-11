@@ -5,6 +5,8 @@ import { GoogleTasksWidget, google_tasks_content } from "./google_tasks.tsx"
 import { connect_google_tasks, google_tasks_callback, rename_task_request, complete_task_request, reorder_tasks_request, create_task_request } from "./utils/google_tasks.ts"
 import { api } from "./utils/api.ts"
 import { get_grow_streak } from "./utils/grow.ts"
+import { calendar_content } from "./google_calendar.tsx"
+import { calendar_event_request, CalendarError } from "./utils/google_calendar.ts"
 import { search_results } from "./search.tsx"
 import { get_path, open, param, template } from "./utils/misc.ts"
 import { html, page, PAGES } from "./utils/page.tsx"
@@ -17,6 +19,16 @@ Bun.serve({
     port: 8042,
     routes: {
         ...PAGES,
+        "/api/google/calendar/events": calendar_event_request,
+        "/api/google/calendar": async (req) => {
+            try {
+                const response = await html(calendar_content(req))
+                response.headers.set("Cache-Control", "no-store")
+                return response
+            } catch (error) {
+                return new Response(error instanceof CalendarError ? error.message : "Couldn’t load Google Calendar.", { status: error instanceof CalendarError ? error.status : 502 })
+            }
+        },
         "/api/habits/grow": async () => {
             const response = await html(String(get_grow_streak()))
             response.headers.set("Cache-Control", "no-store")

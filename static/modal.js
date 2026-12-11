@@ -1,7 +1,7 @@
 window.addEventListener("load", () => {
     maybeInsertTimestampHeading()
 
-    const input = document.querySelector("dialog input")
+    const input = document.querySelector("#search-dialog input")
     input.oninput = () => search(input.value)
     input.onfocus = () => search(input.value)
     input.onkeydown = (event) => {
@@ -10,7 +10,7 @@ window.addEventListener("load", () => {
         }
     }
 
-    const modal = document.querySelector("dialog")
+    const modal = document.querySelector("#search-dialog")
     modal.addEventListener("click", (e) => {
         if (e.target === modal) modal.close()
     })
@@ -31,7 +31,7 @@ window.addEventListener("load", () => {
             keybindings[event.key](event)
         }
 
-        if (event.key === "Escape") {
+        if (event.key === "Escape" && modal.open) {
             event.preventDefault()
 
             if (modal.open) modal.close()
@@ -64,8 +64,8 @@ const keybindings = {
     },
     "p": (event) => {
         event.preventDefault()
-        const modal = document.querySelector("dialog")
-        const input = document.querySelector("dialog input")
+        const modal = document.querySelector("#search-dialog")
+        const input = document.querySelector("#search-dialog input")
         if (!modal.open) {
             input.value = ""
             modal.showModal()

@@ -1,25 +1,21 @@
-import { get_path, param } from "../utils/misc";
+import { param } from "../utils/misc";
 import { add_page, page } from "../utils/page";
-import { AgendaWidget, CalendarWidget, HabitWidget } from "../widgets";
+import { CalendarWidget, HabitWidget } from "../widgets";
+import { GoogleCalendarWidget } from "../google_calendar";
 import { GoogleTasksWidget } from "../google_tasks";
 import * as time from "../utils/time";
 
 add_page("/diary/*", async (req: Request) => {
+    const date = time.get_date_from_request(req)
+    const week = time.get_start_of_week(date)
     return page("diary", <>
-        <aside>
+        <aside class="diary-sidebar">
             <CalendarWidget month={param(req, "m")} />
             <GoogleTasksWidget />
-        </aside>
-        <main>
-            <div
-                class="editor"
-                data-file={`/fs/${get_path(req)}.md`}
-                contenteditable="true"
-            ></div>
-        </main>
-        <aside>
-            <AgendaWidget date={time.get_date_from_request(req)} />
             <HabitWidget />
         </aside>
+        <main class="diary-week col pad">
+            <GoogleCalendarWidget date={week} days={7} diary_date={date} />
+        </main>
     </>)
 })

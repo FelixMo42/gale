@@ -48,3 +48,26 @@ The connection is for this local, single-user app. Tokens are stored server-side
 in the existing ignored `db.sqlite`; credentials and tokens never appear in the
 panel. Keep both `.env` and `db.sqlite` private. Google may expire refresh tokens
 for apps in Testing after seven days; reconnect if needed.
+
+## Google Calendar
+
+The diary shows the selected date's week beside the left sidebar. Both the diary
+and `/agenda` use your **primary Google Calendar** for events. The local Markdown
+agenda is no longer used or imported. The month grid continues to navigate diary
+dates. Google Tasks stays separate.
+
+Enable the **Google Calendar API** in the same Google Cloud project as Tasks,
+then click **Connect Google Calendar** in Gale. Grant Calendar access when
+Google asks. The existing client ID, secret, and callback URL are reused;
+no new `.env` values are required. The connection requests event read/write
+access alongside Tasks access.
+
+Click an empty time slot to create an event. Click an event to edit its
+name, times, location, or notes, or to delete it. Recurring-event edits and
+deletions apply to the selected occurrence. All-day end dates in Gale include
+the last day; Google receives the correct exclusive end date.
+
+Day and week views refresh every minute and keep local snapshots for quick
+page opens and temporary outages. Google Calendar remains the source of truth.
+Times are displayed in the local timezone of the computer running Gale, which
+should match your browser's timezone.
