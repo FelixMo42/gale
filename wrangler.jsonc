@@ -26,5 +26,7 @@
     // Binary files that used to live in the journal folder (images etc).
     { "binding": "FILES", "bucket_name": "gale-files" }
   ],
+  // Drizzle migrations (worker/db/migrations/*.sql) are bundled as text.
+  "rules": [{ "type": "Text", "globs": ["**/*.sql"], "fallthrough": true }],
   "observability": { "enabled": true }
 }

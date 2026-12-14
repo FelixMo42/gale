@@ -1,37 +1,34 @@
+import { and, asc, eq, gte, lt } from "drizzle-orm"
+import { PREFIX_END, type DB } from "../db"
+import { variables } from "../db/schema"
+
 /**
- * Small JSON key/value store on top of the Durable Object's SQLite.
- * Same shape as the old bun:sqlite `variables` table, and still synchronous.
+ * JSON key/value store on the `variables` table: settings, caches, tokens.
+ * Synchronous, like everything on Durable Object SQLite.
  */
 export class KV {
-    constructor(private sql: SqlStorage) {
-        sql.exec(`CREATE TABLE IF NOT EXISTS variables (
-            name TEXT PRIMARY KEY,
-            value TEXT NOT NULL,
-            updated_at INTEGER NOT NULL DEFAULT 0
-        )`)
-    }
+    constructor(private db: DB) {}
 
     get<T>(name: string): T | undefined {
-        const row = this.sql.exec<{ value: string }>("SELECT value FROM variables WHERE name = ?", name).toArray()[0]
+        const row = this.db.select({ value: variables.value }).from(variables).where(eq(variables.name, name)).get()
         return row ? JSON.parse(row.value) as T : undefined
     }
 
     set<T>(name: string, value: T): T {
-        this.sql.exec(
-            "INSERT OR REPLACE INTO variables (name, value, updated_at) VALUES (?, ?, ?)",
-            name, JSON.stringify(value), Date.now(),
-        )
+        const row = { name, value: JSON.stringify(value), updatedAt: Date.now() }
+        this.db.insert(variables).values(row).onConflictDoUpdate({ target: variables.name, set: row }).run()
         return value
     }
 
     delete(name: string) {
-        this.sql.exec("DELETE FROM variables WHERE name = ?", name)
+        this.db.delete(variables).where(eq(variables.name, name)).run()
     }
 
-    /** All keys starting with `prefix`, for listing things like habit days. */
+    /** All keys starting with `prefix`, e.g. every pending OAuth state. */
     list<T>(prefix: string): { name: string; value: T }[] {
-        return this.sql.exec<{ name: string; value: string }>(
-            "SELECT name, value FROM variables WHERE name >= ? AND name < ? ORDER BY name", prefix, prefix + "￿",
-        ).toArray().map(row => ({ name: row.name, value: JSON.parse(row.value) as T }))
+        return this.db.select().from(variables)
+            .where(and(gte(variables.name, prefix), lt(variables.name, prefix + PREFIX_END)))
+            .orderBy(asc(variables.name)).all()
+            .map(row => ({ name: row.name, value: JSON.parse(row.value) as T }))
     }
 }

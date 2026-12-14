@@ -2,7 +2,7 @@ import { DurableObject } from "cloudflare:workers"
 import { app } from "./app"
 import type { Ctx } from "./lib/context"
 import { KV } from "./lib/kv"
-import { migrateJournal } from "./features/journal/service"
+import { openDatabase } from "./db"
 
 /**
  * All of Gale's state lives in this one Durable Object (one instance, "gale").
@@ -13,11 +13,11 @@ export class GaleStore extends DurableObject<Env> {
 
     constructor(state: DurableObjectState, env: Env) {
         super(state, env)
-        const sql = state.storage.sql
-        migrateJournal(sql)
+        const db = openDatabase(state.storage)
         this.gale = {
-            kv: new KV(sql),
-            sql,
+            kv: new KV(db),
+            db,
+            sql: state.storage.sql,
             env,
             files: env.FILES,
             fetch: (input, init) => fetch(input, init),

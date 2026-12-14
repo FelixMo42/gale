@@ -1,0 +1,85 @@
+/**
+ * Typed client for Gale's JSON API (/api/v1). Response and input types come
+ * from the Worker's feature schemas, so a server change shows up here as a
+ * type error. Future apps (Electron, Android) use these same endpoints.
+ */
+import type { CalendarEvent, CalendarResponse, EventInput, TagsInput } from "../../worker/features/calendar/schema"
+import type { InboxResponse } from "../../worker/features/gmail/schema"
+import type { HabitName, HabitsResponse } from "../../worker/features/habits/schema"
+import type { Note, NoteSummary, Revision, SearchHit } from "../../worker/features/journal/schema"
+import type { Layout, Screen } from "../../worker/features/layouts/schema"
+import type { GoogleTask, OrderedTask, TaskRef, TasksResponse } from "../../worker/features/tasks/schema"
+
+export class ApiError extends Error {
+    constructor(message: string, public status: number) { super(message) }
+}
+
+async function call<T>(method: string, path: string, body?: unknown, timeoutMs = 20000): Promise<T> {
+    let response: Response
+    try {
+        response = await fetch(`/api/v1${path}`, {
+            method,
+            headers: body === undefined ? {} : { "Content-Type": "application/json" },
+            body: body === undefined ? undefined : JSON.stringify(body),
+            signal: AbortSignal.timeout(timeoutMs),
+        })
+    } catch {
+        throw new ApiError("Couldn’t reach Gale. Check your connection and try again.", 0)
+    }
+    const result = await response.json().catch(() => ({})) as T & { error?: string }
+    if (!response.ok) throw new ApiError(result.error ?? "Something went wrong. Try again.", response.status)
+    return result
+}
+
+const q = (params: Record<string, string | number | undefined>) =>
+    "?" + new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])).toString()
+
+export type Status = { google: { connected: boolean; tasks: boolean; calendar: boolean; gmail: boolean }; today: string; timeZone: string }
+
+export const api = {
+    status: () => call<Status>("GET", "/status"),
+
+    tasks: {
+        list: () => call<TasksResponse>("GET", "/tasks"),
+        create: (title: string) => call<OrderedTask>("POST", "/tasks", { title }),
+        rename: (ref: TaskRef, title: string) =>
+            call<Pick<GoogleTask, "title" | "updated">>("PATCH", `/tasks/${encodeURIComponent(ref.list)}/${encodeURIComponent(ref.task)}`, { title }),
+        complete: (ref: TaskRef) =>
+            call<{ completed: true }>("POST", `/tasks/${encodeURIComponent(ref.list)}/${encodeURIComponent(ref.task)}/complete`),
+        reorder: (order: TaskRef[]) => call<{ reordered: true }>("PUT", "/tasks/order", { order }),
+    },
+
+    calendar: {
+        events: (start: string, days: number) => call<CalendarResponse>("GET", `/calendar/events${q({ start, days })}`),
+        create: (input: EventInput) => call<{ event: CalendarEvent }>("POST", "/calendar/events", input),
+        update: (input: EventInput | TagsInput, timeoutMs?: number) => call<{ event: CalendarEvent }>("PATCH", "/calendar/events", input, timeoutMs),
+        remove: (id: string, etag?: string) => call<{ deleted: true }>("DELETE", `/calendar/events/${encodeURIComponent(id)}${q({ etag })}`),
+    },
+
+    gmail: { inbox: () => call<InboxResponse>("GET", "/gmail/inbox") },
+
+    habits: {
+        get: () => call<HabitsResponse>("GET", "/habits"),
+        tap: (name: HabitName) => call<HabitsResponse>("POST", `/habits/${name}/tap`),
+    },
+
+    notes: {
+        list: (prefix?: string) => call<{ notes: NoteSummary[] }>("GET", `/notes${q({ prefix })}`),
+        search: (text: string) => call<{ hits: SearchHit[] }>("GET", `/notes/search${q({ q: text })}`),
+        read: (path: string) => call<Note>("GET", `/notes/note${q({ path })}`),
+        write: (path: string, content: string) => call<Note>("PUT", `/notes/note${q({ path })}`, { content, source: "web" }),
+        backlinks: (path: string) => call<{ notes: NoteSummary[] }>("GET", `/notes/backlinks${q({ path })}`),
+        revisions: (path: string) => call<{ revisions: Revision[] }>("GET", `/notes/revisions${q({ path })}`),
+        restore: (path: string, id: number) => call<Note>("POST", `/notes/revisions/${id}/restore${q({ path })}`),
+    },
+
+    layouts: {
+        get: (screen: Screen) => call<Layout>("GET", `/layouts/${screen}`),
+        set: (screen: Screen, layout: Layout) => call<Layout>("PUT", `/layouts/${screen}`, layout),
+    },
+}
+
+/** Where to send the browser to connect (or reconnect) Google with these scopes. */
+export function googleConnectUrl(scopes: ("tasks" | "calendar" | "gmail")[], returnTo = location.pathname + location.search) {
+    return `/auth/google${q({ scopes: scopes.join(","), return_to: returnTo })}`
+}

@@ -1,7 +1,7 @@
 import { env, runInDurableObject } from "cloudflare:test"
 import type { Ctx } from "../lib/context"
 import { KV } from "../lib/kv"
-import { migrateJournal } from "../features/journal/service"
+import { openDatabase } from "../db"
 import type { GaleStore } from "../store"
 
 export type FakeFetch = (url: URL, init: RequestInit) => Response | Promise<Response>
@@ -14,10 +14,10 @@ export async function withCtx<T>(fn: (ctx: Ctx) => T | Promise<T>, options: { fa
     const stub = env.STORE.get(env.STORE.newUniqueId()) as DurableObjectStub<GaleStore>
     return runInDurableObject(stub, async (_instance, state) => {
         const sql = state.storage.sql
-        migrateJournal(sql)
+        const db = openDatabase(state.storage)
         let clock = new Date(options.now ?? "2026-12-14T20:00:00Z")
         const ctx: Ctx = {
-            kv: new KV(sql), sql, env: { ...env, GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "secret" }, files: env.FILES,
+            kv: new KV(db), db, sql, env: { ...env, GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "secret" }, files: env.FILES,
             fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
                 const url = new URL(input instanceof Request ? input.url : String(input))
                 if (!options.fake) throw new Error(`Unexpected fetch to ${url}`)

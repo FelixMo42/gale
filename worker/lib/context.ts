@@ -1,3 +1,4 @@
+import type { DB } from "../db"
 import type { KV } from "./kv"
 import { dayInZone, type Day } from "../../shared/time"
 
@@ -7,6 +8,9 @@ import { dayInZone, type Day } from "../../shared/time"
  */
 export type Ctx = {
     kv: KV
+    /** Drizzle over the Durable Object SQLite (schema in worker/db/schema.ts). */
+    db: DB
+    /** Raw SQLite, for what Drizzle can't express (full-text search). */
     sql: SqlStorage
     env: Env
     files?: R2Bucket
