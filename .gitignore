@@ -36,3 +36,8 @@ db.sqlite
 
 # Local calendar background images
 /static/event-backgrounds/
+
+# Wrangler / Vite
+.wrangler
+.dev.vars
+dev-dist
