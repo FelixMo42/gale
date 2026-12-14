@@ -1,5 +1,5 @@
 import { AppError, bump, version, type Ctx } from "../../lib/context"
-import { googleFetch, hasScope } from "../../lib/google"
+import { googleFetch, googleStatus, hasScope } from "../../lib/google"
 import { recordTaskCompletion, tasksCompletedToday } from "../habits/service"
 import type { GoogleTask, GoogleTaskList, OrderedTask, TaskRef, TasksResponse } from "./schema"
 
@@ -50,7 +50,7 @@ export async function fetchOpenTasks(ctx: Ctx): Promise<GoogleTaskList[]> {
 
 /** Refresh from Google, falling back to the saved copy on failure. */
 export async function getTasks(ctx: Ctx): Promise<TasksResponse> {
-    const status = { connected: hasScope(ctx, "tasks"), writable: hasScope(ctx, "tasks") }
+    const status = { connected: googleStatus(ctx).connected, writable: hasScope(ctx, "tasks") }
     const base = { ...status, completedToday: tasksCompletedToday(ctx) }
     if (!status.connected) return { ...base, tasks: [] }
     const before = version(ctx, "tasks")

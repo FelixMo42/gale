@@ -20,7 +20,7 @@ export type Screen = z.infer<typeof Screen>
 export const DEFAULT_LAYOUTS: Record<Screen, Layout> = {
     diary: {
         columns: [
-            { size: "sidebar", widgets: ["calendar.month", "tasks.list", "habits.row"] },
+            { size: "sidebar", widgets: ["calendar.month", "tasks.list", "gmail.inbox", "habits.row"] },
             { size: "main", widgets: ["calendar.week"] },
         ],
     },
