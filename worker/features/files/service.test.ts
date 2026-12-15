@@ -4,7 +4,7 @@ import { signIn, withCtx } from "../../test/helpers"
 import { deleteImage, listImages, saveImage, saveImageFromUrl } from "./service"
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])
-const unique = () => `t${crypto.randomUUID().slice(0, 8)}/`
+const unique = () => `t${crypto.randomUUID().slice(0, 8)}-`
 
 describe("images", () => {
     it("saves, lists and deletes images", () => withCtx(async ctx => {
@@ -23,6 +23,7 @@ describe("images", () => {
         await expect(saveImage(ctx, `${unique()}a.png`, new TextEncoder().encode("<svg onload=alert(1)>"))).rejects.toThrow("isn't a PNG")
         await expect(saveImage(ctx, "../secret.png", PNG)).rejects.toThrow()
         await expect(saveImage(ctx, "a.svg", PNG)).rejects.toThrow()
+        await expect(saveImage(ctx, "people/mom.png", PNG)).rejects.toThrow("without folders")
     }))
 
     it("downloads from https URLs only", () => withCtx(async ctx => {

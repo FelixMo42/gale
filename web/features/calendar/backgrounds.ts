@@ -24,10 +24,10 @@ const BACKGROUNDS: Background[] = [
     { tags: ["lunch", "dinner"], image: "food.webp", tint: greenTint },
     { tags: ["meeting"], image: "meeting.webp", tint: "rgba(255, 0, 0, 0.6)" },
     { tags: ["baby"], image: "charles.webp", tint: socialTint },
-    { tags: ["rats"], image: "event-backgrounds/wallhaven-d85qlj.webp", tint: "rgba(0, 0, 155, 0.3)", filter: "brightness(1.12)", exactTitle: true },
-    { tags: ["media"], image: "event-backgrounds/degas-ballet-rehearsal.webp", tint: socialTint, exactTitle: true },
-    { tags: ["party"], image: "event-backgrounds/feast-of-saint-nicholas.webp", tint: socialTint, exactTitle: true },
-    { tags: ["nana"], image: "event-backgrounds/nana-feast-prep.webp", tint: darkGreenTint, placement: "no-repeat 34% 34% / cover", zoom: 1.5, exactTitle: true },
+    { tags: ["rats"], image: "wallhaven-d85qlj.webp", tint: "rgba(0, 0, 155, 0.3)", filter: "brightness(1.12)", exactTitle: true },
+    { tags: ["media"], image: "degas-ballet-rehearsal.webp", tint: socialTint, exactTitle: true },
+    { tags: ["party"], image: "feast-of-saint-nicholas.webp", tint: socialTint, exactTitle: true },
+    { tags: ["nana"], image: "nana-feast-prep.webp", tint: darkGreenTint, placement: "no-repeat 34% 34% / cover", zoom: 1.5, exactTitle: true },
     ...["eli", "kate", "max", "miles", "mallika"].map(name => ({ tags: [name], image: `${name}.webp`, tint: socialTint })),
 ]
 
