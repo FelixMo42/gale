@@ -1,7 +1,6 @@
 import { useEffect } from "react"
 import { addDays, startOfWeek } from "../../../shared/time"
-import { navigate, onLinkClick } from "../../shell/router"
-import { localDay } from "../../shell/time"
+import { navigate } from "../../shell/router"
 import type { WidgetDef, WidgetProps } from "../../shell/widget"
 import { MonthGrid } from "./MonthGrid"
 import { WeekView } from "./WeekView"
@@ -31,20 +30,6 @@ function DiaryWeek({ day }: WidgetProps) {
     return <WeekView start={startOfWeek(day)} days={7} />
 }
 
-/** Full-width week with navigation, at /agenda. */
-function Agenda({ day }: WidgetProps) {
-    const start = startOfWeek(day)
-    useWeekKeys(weeks => navigate(`/agenda?date=${addDays(start, weeks * 7)}`))
-    return <>
-        <nav className="gcal-navigation">
-            <a href={`/agenda?date=${addDays(start, -7)}`} onClick={onLinkClick}>Previous week</a>
-            <a href={`/diary/${localDay()}`} onClick={onLinkClick}>Today</a>
-            <a href={`/agenda?date=${addDays(start, 7)}`} onClick={onLinkClick}>Next week</a>
-        </nav>
-        <WeekView start={start} days={7} />
-    </>
-}
-
 /** Just the selected day. */
 function DayView({ day }: WidgetProps) {
     return <WeekView start={day} days={1} headings={false} />
@@ -53,6 +38,5 @@ function DayView({ day }: WidgetProps) {
 export const calendarWidgets: WidgetDef[] = [
     { id: "calendar.month", title: "Month", sizes: ["sidebar"], component: MonthGrid },
     { id: "calendar.week", title: "Week", sizes: ["main"], component: DiaryWeek, className: "google-calendar" },
-    { id: "calendar.agenda", title: "Agenda", sizes: ["main"], component: Agenda, className: "google-calendar" },
     { id: "calendar.day", title: "Day", sizes: ["sidebar", "main"], component: DayView, className: "google-calendar" },
 ]

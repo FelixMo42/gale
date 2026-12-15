@@ -4,9 +4,6 @@ import { api } from "../api/client"
 import { noteUrl } from "../features/journal/paths"
 import { navigate } from "./router"
 
-/** Built-in screens that search can jump to besides notes. */
-const PAGES = ["agenda"]
-
 function fuzzy(query: string, target: string) {
     let qi = 0
     for (let i = 0; i < target.length && qi < query.length; i++) {
@@ -15,7 +12,7 @@ function fuzzy(query: string, target: string) {
     return qi === query.length
 }
 
-/** Cmd+P: jump to a note or page by name, or find text inside notes. */
+/** Cmd+P: jump to a note by name, or find text inside notes. */
 export function SearchDialog({ onClose }: { onClose(): void }) {
     const dialog = useRef<HTMLDialogElement>(null)
     const [q, setQ] = useState("")
@@ -23,7 +20,7 @@ export function SearchDialog({ onClose }: { onClose(): void }) {
     const fullText = useQuery({ queryKey: ["search", q], queryFn: () => api.notes.search(q), enabled: q.trim().length > 1 })
     useEffect(() => { dialog.current?.showModal() }, [])
 
-    const names = [...(notes.data?.notes.map(note => note.path.replace(/\.md$/, "")) ?? []), ...PAGES]
+    const names = notes.data?.notes.map(note => note.path.replace(/\.md$/, "")) ?? []
     const results = [
         ...names.filter(name => fuzzy(q, name)).map(name => ({ href: `/${name}`, label: name, snippet: "" })),
         ...(fullText.data?.hits ?? []).map(hit => ({ href: noteUrl(hit.path), label: hit.path.replace(/\.md$/, ""), snippet: hit.snippet })),

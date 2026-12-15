@@ -13,7 +13,6 @@ import { localDay } from "./shell/time"
  * Routes:
  *   / or /diary/today → today's diary
  *   /diary/YYYY-MM-DD → diary dashboard for that day (?m=YYYY-MM picks the month grid)
- *   /agenda?date=…   → full-width week
  *   /settings        → passkeys, connected agents, images, sign out
  *   /?next=/authorize?… → back to an agent's connection request after sign-in
  *   /<anything>      → the note <anything>.md
@@ -72,9 +71,6 @@ function Gale() {
         screen = <Screen screen="diary" day={diary[1]!} month={month} />
     } else if (url.pathname === "/settings") {
         screen = <Screen screen="settings" day={today} />
-    } else if (url.pathname === "/agenda") {
-        const date = url.searchParams.get("date")
-        screen = <Screen screen="agenda" day={date && isDay(date) ? date : today} />
     } else {
         screen = <Screen key={url.pathname} screen="note" day={today} month={month} notePath={notePathFromUrl(url.pathname)} />
     }
