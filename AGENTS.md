@@ -96,6 +96,7 @@ with statements separated by `--> statement-breakpoint`.
   Don't type the escape for U+FFFF into source.
 - **Tests** use `withCtx` from `worker/test/helpers.ts`: a fresh Durable Object per call, a fake
   `fetch` (unexpected Google calls fail the test) and a fixed clock.
-- **Images** for event backgrounds and habits are served from R2 at `/files/.hidden/images/*`;
-  locally they 404 until imported.
+- **Images** for event backgrounds and habits are served from R2 at `/files/.hidden/images/*`.
+  R2 isn't enabled on the account yet, so the `FILES` binding is commented out in
+  `cloudflare.config.ts` and these images 404 everywhere for now.
 - The Cloudflare docs site is reachable through the `cf docs search` command and Context7.

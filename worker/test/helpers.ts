@@ -18,7 +18,7 @@ export async function withCtx<T>(fn: (ctx: Ctx) => T | Promise<T>, options: { fa
         const db = openDatabase(state.storage)
         let clock = new Date(options.now ?? "2026-12-14T20:00:00Z")
         const ctx: Ctx = {
-            kv: new KV(db), db, sql, env: { ...env, GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "secret" }, files: env.FILES,
+            kv: new KV(db), db, sql, env: { ...env, GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "secret" },
             fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
                 const url = new URL(input instanceof Request ? input.url : String(input))
                 if (!options.fake) throw new Error(`Unexpected fetch to ${url}`)

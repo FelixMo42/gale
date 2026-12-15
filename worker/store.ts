@@ -19,7 +19,8 @@ export class GaleStore extends DurableObject<Env> {
             db,
             sql: state.storage.sql,
             env,
-            files: env.FILES,
+            // R2 is optional until the FILES binding is added to cloudflare.config.ts.
+            files: (env as { FILES?: R2Bucket }).FILES,
             fetch: (input, init) => fetch(input, init),
             now: () => new Date(),
             timeZone: env.TIME_ZONE,

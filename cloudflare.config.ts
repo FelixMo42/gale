@@ -21,7 +21,8 @@ export default defineConfig({
         env: {
             TIME_ZONE: bindings.text("America/Los_Angeles"),
             GOOGLE_CALENDAR_ID: bindings.text("primary"),
-            FILES: bindings.r2({ name: "gale-files" }),
+            // FILES: bindings.r2({ name: "gale-files" }), — add back once R2 is enabled on the account
+            // (images at /files/* 404 until then).
         },
         exports: {
             // All of Gale's data lives in one SQLite-backed instance (see worker/store.ts).
