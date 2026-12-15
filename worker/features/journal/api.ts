@@ -1,0 +1,38 @@
+import { Hono } from "hono"
+import { z } from "zod"
+import { validate, type AppEnv } from "../../lib/hono"
+import { AppendNote, WriteNote } from "./schema"
+import {
+    appendToNote, backlinks, checkPath, deleteNote, listNotes, listRevisions, readNote, readRevision,
+    restoreRevision, searchNotes, writeNote,
+} from "./service"
+
+/** Note paths contain slashes, so they travel as a query parameter: /notes/note?path=diary/2026-12-14.md */
+const PathQuery = z.object({ path: z.string() })
+
+export const journalApi = new Hono<AppEnv>()
+    .get("/", validate("query", z.object({ prefix: z.string().optional() })), c =>
+        c.json({ notes: listNotes(c.env.ctx, c.req.valid("query").prefix) }))
+    .get("/search", validate("query", z.object({ q: z.string() })), c =>
+        c.json({ hits: searchNotes(c.env.ctx, c.req.valid("query").q) }))
+    .get("/note", validate("query", PathQuery), c => c.json(readNote(c.env.ctx, c.req.valid("query").path)))
+    .put("/note", validate("query", PathQuery), validate("json", WriteNote), c => {
+        const { content, source, if_updated_at } = c.req.valid("json")
+        return c.json(writeNote(c.env.ctx, checkPath(c.req.valid("query").path), content, source, if_updated_at))
+    })
+    .post("/note/append", validate("query", PathQuery), validate("json", AppendNote), c => {
+        const { text, source } = c.req.valid("json")
+        return c.json(appendToNote(c.env.ctx, c.req.valid("query").path, text, source))
+    })
+    .delete("/note", validate("query", PathQuery), c => {
+        deleteNote(c.env.ctx, c.req.valid("query").path)
+        return c.json({ deleted: true })
+    })
+    .get("/backlinks", validate("query", PathQuery), c =>
+        c.json({ notes: backlinks(c.env.ctx, checkPath(c.req.valid("query").path)) }))
+    .get("/revisions", validate("query", PathQuery), c =>
+        c.json({ revisions: listRevisions(c.env.ctx, c.req.valid("query").path) }))
+    .get("/revisions/:id", validate("query", PathQuery), c =>
+        c.json(readRevision(c.env.ctx, c.req.valid("query").path, Number(c.req.param("id")))))
+    .post("/revisions/:id/restore", validate("query", PathQuery), c =>
+        c.json(restoreRevision(c.env.ctx, c.req.valid("query").path, Number(c.req.param("id")))))

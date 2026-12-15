@@ -35,4 +35,14 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 db.sqlite
 
 # Local calendar background images
-/static/event-backgrounds/
+/public/event-backgrounds/*.jpg
+
+# Wrangler / Vite
+.wrangler
+.dev.vars
+dev-dist
+
+.dev.vars*
+!.dev.vars.example
+!.env.example
+.cloudflare/

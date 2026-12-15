@@ -1,0 +1,104 @@
+# Gale
+
+Rules for anyone (agent or human) working in this repository. `CLAUDE.md` imports this file.
+
+## Workflow
+
+1. **One branch per task.** Start every task on its own branch from the latest `main`,
+   named `dev/<task>`, with `<task>` a short kebab-case name for the work
+   (for example `dev/mcp-server`, `dev/fix-week-view-dst`). Never commit to `main`:
+   it is protected and only changes through pull requests.
+2. **Keep the branch green.** Run `npm run check` (typecheck + tests) before every push.
+   CI runs the same check on every pull request, and `main` requires it to pass.
+3. **Open a pull request when the task is done.** Target `main`. Describe what changed
+   and how you checked it (tests, screenshots for UI). Cloudflare Workers Builds deploys a
+   Preview of every pull request branch and comments its URL on the PR; check it there.
+   Previews get their own empty storage. Merging to `main` does not deploy production
+   yet: that waits until Cloudflare Access protects the app.
+4. **Felix merges.** Don't merge your own pull request unless Felix asked you to. Merged
+   branches are deleted automatically, so start the next task from a fresh `main`.
+5. **Never deploy to production by hand** (`npm run deploy`, `cf deploy`) or change anything
+   in the Cloudflare account unless Felix asked for it in so many words.
+
+Felix's personal dashboard and journal: a diary page (month grid, Google Tasks,
+Gmail inbox, habits, Google Calendar week), an agenda page, and Markdown notes.
+Single user. Runs on Cloudflare: one Worker, one SQLite-backed Durable Object,
+an R2 bucket, and a React PWA served as static assets.
+
+## Commands
+
+```sh
+npm run dev         # Vite + Workers runtime on http://localhost:5173 (API and UI together)
+npm test            # Vitest inside the Workers runtime (real Durable Object SQLite)
+npm run typecheck   # regenerates .cloudflare/types, then tsc for worker, web and node configs
+npm run check       # typecheck + test; run before every commit
+npm run build       # production build into .cloudflare/output
+npm run db:generate # after editing worker/db/schema.ts: writes a new Drizzle migration
+```
+
+Local secrets go in `.dev.vars` (copy `.dev.vars.example`). Without them Google
+widgets show "Connect" links and everything else works.
+
+## Layout
+
+```
+cloudflare.config.ts         Worker config (cf CLI): vars, R2, Durable Object, assets routing
+worker/index.ts              Worker entry: forwards /api, /auth, /files to the GaleStore DO
+worker/store.ts              GaleStore Durable Object: builds Ctx, hands requests to Hono
+worker/app.ts                Hono app: mounts each feature's API under /api/v1, Google OAuth, /files
+worker/lib/                  context (Ctx, AppError), kv, google (OAuth + fetch), hono helpers
+worker/db/                   Drizzle schema + migrations (applied on DO start)
+worker/features/<f>/         schema.ts (zod types shared with web), service.ts (logic),
+                             api.ts (Hono routes), service.test.ts
+web/shell/                   router, widget types, registry, Screen (renders a layout), search
+web/features/<f>/            widgets.ts(x) + components + react-query hooks for feature <f>
+web/api/client.ts            typed fetch wrapper for every /api/v1 endpoint
+shared/time.ts               "YYYY-MM-DD" day math and time zone helpers (worker + web)
+```
+
+Features: tasks, calendar, gmail, habits, journal (notes), layouts.
+
+## How things fit
+
+- **One service per feature, used by every client.** Routes in `api.ts` stay thin:
+  validate with zod (`validate()` from `worker/lib/hono.ts`), call the service, return JSON.
+  The MCP server (phase 2) will call the same services. Services take `ctx: Ctx` first.
+- **Services are synchronous over SQLite** (`ctx.db` Drizzle, `ctx.sql` raw for FTS5) and
+  async only for Google. Throw `AppError(message, status)` for client errors.
+- **All state is in the one Durable Object** (`getByName("gale")`): `variables` (key/value via
+  `ctx.kv`, Google tokens and caches), `notes`, `note_revisions`, and `notes_fts`.
+- **UI is widgets.** A screen (`diary`, `agenda`, `note`) is a server-stored layout of columns
+  of widget ids (`worker/features/layouts/service.ts` has the defaults). A widget gets
+  `WidgetProps` (screen, day, month, notePath, size) and fetches its own data.
+
+## Recipes
+
+**Add an endpoint:** add the zod type to `features/<f>/schema.ts`, the logic to `service.ts`
+with a test, the route to `api.ts`, and the call to `web/api/client.ts`.
+
+**Add a feature:** create `worker/features/<f>/{schema,service,api}.ts`, mount the api in
+`worker/app.ts`, create `web/features/<f>/widgets.tsx` exporting `WidgetDef[]`, and add it to
+`web/shell/registry.ts`. To show a widget by default, add its id to `DEFAULT_LAYOUTS`.
+
+**Change the database:** edit `worker/db/schema.ts`, run `npm run db:generate`, commit the new
+files in `worker/db/migrations/`. Never edit a migration that has shipped. Hand-written SQL
+(like FTS5 triggers) goes in a custom migration: `npx drizzle-kit generate --custom --name=<name>`,
+with statements separated by `--> statement-breakpoint`.
+
+## Gotchas
+
+- **Time zones.** Workers run in UTC. "Today" is `today(ctx)` in `ctx.timeZone`
+  (`TIME_ZONE` var, America/Los_Angeles). Use `shared/time.ts`, never `new Date().getDate()`
+  or `toISOString().slice(0, 10)`. In tests the clock is fixed by `withCtx({ now })`.
+- **Google scopes** are incremental: tasks, calendar and gmail can be connected separately.
+  Check `hasScope()` before calling an API; services fall back to cached data when Google fails.
+  While the OAuth consent screen is in "Testing", refresh tokens expire after 7 days.
+- **Calendar event ids** must match `/^[0-9a-v]{5,1024}$/` (base32hex).
+- **Prefix queries:** use `PREFIX_END` from `worker/db` for `path < prefix + PREFIX_END`.
+  Don't type the escape for U+FFFF into source.
+- **Tests** use `withCtx` from `worker/test/helpers.ts`: a fresh Durable Object per call, a fake
+  `fetch` (unexpected Google calls fail the test) and a fixed clock.
+- **Images** for event backgrounds and habits are served from R2 at `/files/.hidden/images/*`.
+  R2 isn't enabled on the account yet, so the `FILES` binding is commented out in
+  `cloudflare.config.ts` and these images 404 everywhere for now.
+- The Cloudflare docs site is reachable through the `cf docs search` command and Context7.
