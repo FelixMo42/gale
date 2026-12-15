@@ -4,6 +4,8 @@ interface GaleSecrets {
 	GOOGLE_CLIENT_ID?: string
 	GOOGLE_CLIENT_SECRET?: string
 	GOOGLE_REDIRECT_URI?: string
+	/** Lets the first passkey be created (not needed on localhost). */
+	GALE_SETUP_TOKEN?: string
 }
 interface Env extends GaleSecrets {}
 declare namespace Cloudflare {

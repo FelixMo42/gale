@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { app } from "../../app"
-import { withCtx, type FakeFetch } from "../../test/helpers"
+import { signIn, withCtx, type FakeFetch } from "../../test/helpers"
 import { getHabits } from "../habits/service"
 import { completeTask, createTask, fetchOpenTasks, getTasks, renameTask, reorderTasks } from "./service"
 
@@ -107,14 +107,15 @@ describe("tasks", () => {
 describe("tasks API", () => {
     it("validates names before reaching Google, and refuses cross-origin writes", async () => {
         await withCtx(async ctx => {
+            const cookie = await signIn(ctx)
             const empty = await app.request("http://gale.test/api/v1/tasks", {
-                method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: "   " }),
+                method: "POST", headers: { "Content-Type": "application/json", ...cookie }, body: JSON.stringify({ title: "   " }),
             }, { ctx })
             expect(empty.status).toBe(400)
             expect(await empty.json()).toEqual({ error: "Enter a task name between 1 and 1024 characters." })
 
             const cross = await app.request("http://gale.test/api/v1/tasks/first/open/complete", {
-                method: "POST", headers: { Origin: "https://evil.example" },
+                method: "POST", headers: { Origin: "https://evil.example", ...cookie },
             }, { ctx })
             expect(cross.status).toBe(403)
         })

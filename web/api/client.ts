@@ -3,6 +3,8 @@
  * from the Worker's feature schemas, so a server change shows up here as a
  * type error. Future apps (Electron, Android) use these same endpoints.
  */
+import type { PublicKeyCredentialCreationOptionsJSON, PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/browser"
+import type { AuthStatus, PasskeySummary } from "../../worker/features/auth/schema"
 import type { CalendarEvent, CalendarResponse, EventInput, TagsInput } from "../../worker/features/calendar/schema"
 import type { InboxResponse } from "../../worker/features/gmail/schema"
 import type { HabitName, HabitsResponse } from "../../worker/features/habits/schema"
@@ -27,6 +29,8 @@ async function call<T>(method: string, path: string, body?: unknown, timeoutMs =
         throw new ApiError("Couldn’t reach Gale. Check your connection and try again.", 0)
     }
     const result = await response.json().catch(() => ({})) as T & { error?: string }
+    // Signed out (or the session expired): App shows the sign-in screen.
+    if (response.status === 401) window.dispatchEvent(new Event("gale:signed-out"))
     if (!response.ok) throw new ApiError(result.error ?? "Something went wrong. Try again.", response.status)
     return result
 }
@@ -38,6 +42,18 @@ export type Status = { google: { connected: boolean; tasks: boolean; calendar: b
 
 export const api = {
     status: () => call<Status>("GET", "/status"),
+
+    auth: {
+        status: () => call<AuthStatus>("GET", "/auth/status"),
+        registerOptions: (name: string, setupToken?: string) =>
+            call<PublicKeyCredentialCreationOptionsJSON>("POST", "/auth/register/options", { name, setupToken }),
+        register: (credential: unknown) => call<{ registered: true }>("POST", "/auth/register", credential),
+        loginOptions: () => call<PublicKeyCredentialRequestOptionsJSON>("POST", "/auth/login/options"),
+        login: (credential: unknown) => call<{ signedIn: true }>("POST", "/auth/login", credential),
+        logout: () => call<{ signedIn: false }>("POST", "/auth/logout"),
+        passkeys: () => call<{ passkeys: PasskeySummary[] }>("GET", "/auth/passkeys"),
+        removePasskey: (id: string) => call<{ removed: true }>("DELETE", `/auth/passkeys/${encodeURIComponent(id)}`),
+    },
 
     tasks: {
         list: () => call<TasksResponse>("GET", "/tasks"),

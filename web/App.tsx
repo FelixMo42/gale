@@ -1,5 +1,8 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
 import { isDay } from "../shared/time"
+import { api } from "./api/client"
+import { SignIn } from "./features/auth/SignIn"
 import { notePathFromUrl } from "./features/journal/paths"
 import { navigate, useLocation } from "./shell/router"
 import { Screen } from "./shell/Screen"
@@ -11,9 +14,29 @@ import { localDay } from "./shell/time"
  *   / or /diary/today → today's diary
  *   /diary/YYYY-MM-DD → diary dashboard for that day (?m=YYYY-MM picks the month grid)
  *   /agenda?date=…   → full-width week
+ *   /settings        → passkeys and sign out
  *   /<anything>      → the note <anything>.md
  */
 export function App() {
+    const auth = useAuth()
+    if (!auth) return null
+    if (!auth.signedIn) return <SignIn status={auth} />
+    return <Gale />
+}
+
+/** Sign-in state. Any API call answering 401 refreshes it, which swaps Gale for the sign-in screen. */
+function useAuth() {
+    const client = useQueryClient()
+    const { data } = useQuery({ queryKey: ["auth"], queryFn: api.auth.status, staleTime: Infinity })
+    useEffect(() => {
+        const onSignedOut = () => void client.invalidateQueries({ queryKey: ["auth"] })
+        window.addEventListener("gale:signed-out", onSignedOut)
+        return () => window.removeEventListener("gale:signed-out", onSignedOut)
+    }, [client])
+    return data
+}
+
+function Gale() {
     const url = useLocation()
     const [searching, setSearching] = useState(false)
     useGlobalKeys(() => setSearching(true))
@@ -26,6 +49,8 @@ export function App() {
         screen = <Redirect to={`/diary/${today}`} />
     } else if (diary && isDay(diary[1]!)) {
         screen = <Screen screen="diary" day={diary[1]!} month={month} />
+    } else if (url.pathname === "/settings") {
+        screen = <Screen screen="settings" day={today} />
     } else if (url.pathname === "/agenda") {
         const date = url.searchParams.get("date")
         screen = <Screen screen="agenda" day={date && isDay(date) ? date : today} />

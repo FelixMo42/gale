@@ -3,6 +3,9 @@ import { exports } from "cloudflare:workers"
 import type { Ctx } from "../lib/context"
 import { KV } from "../lib/kv"
 import { openDatabase } from "../db"
+import { passkeys } from "../db/schema"
+import { SESSION_COOKIE } from "../features/auth/api"
+import { createSession } from "../features/auth/service"
 import type { GaleStore } from "../store"
 
 export type FakeFetch = (url: URL, init: RequestInit) => Response | Promise<Response>
@@ -49,4 +52,13 @@ export function connectGoogle(ctx: Ctx, scopes: string[]) {
 
 export function setNow(ctx: Ctx, iso: string) {
     (ctx as Ctx & { setNow(iso: string): void }).setNow(iso)
+}
+
+/**
+ * Signs in as if with a passkey, for API tests: returns headers carrying the session cookie.
+ * (Real WebAuthn ceremonies are checked in the browser; see the auth tests.)
+ */
+export async function signIn(ctx: Ctx): Promise<Record<string, string>> {
+    ctx.db.insert(passkeys).values({ id: "test-passkey", publicKey: "", counter: 0, name: "Test", createdAt: 0 }).onConflictDoNothing().run()
+    return { Cookie: `${SESSION_COOKIE}=${await createSession(ctx, "test-passkey", "test")}` }
 }

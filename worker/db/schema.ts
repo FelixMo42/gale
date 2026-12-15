@@ -32,3 +32,26 @@ export const noteRevisions = sqliteTable("note_revisions", {
     savedAt: integer("saved_at").notNull(),
     source: text("source").notNull(),
 }, table => [index("note_revisions_path").on(table.path, table.id)])
+
+/** Passkeys that can sign in to Gale (WebAuthn credentials). */
+export const passkeys = sqliteTable("passkeys", {
+    /** Credential id, base64url. */
+    id: text("id").primaryKey(),
+    /** COSE public key, base64url. */
+    publicKey: text("public_key").notNull(),
+    counter: integer("counter").notNull(),
+    /** JSON array of transports ("internal", "hybrid", …). */
+    transports: text("transports").notNull().default("[]"),
+    name: text("name").notNull(),
+    createdAt: integer("created_at").notNull(),
+    lastUsedAt: integer("last_used_at"),
+})
+
+/** Signed-in browsers. The cookie holds a random token; only its SHA-256 is stored. */
+export const sessions = sqliteTable("sessions", {
+    tokenHash: text("token_hash").primaryKey(),
+    passkeyId: text("passkey_id").notNull(),
+    createdAt: integer("created_at").notNull(),
+    expiresAt: integer("expires_at").notNull(),
+    userAgent: text("user_agent").notNull().default(""),
+})
