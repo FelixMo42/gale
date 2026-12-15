@@ -65,7 +65,7 @@ describe("MCP server", () => {
     }))
 
     it("uploads images from base64", () => withCtx(async ctx => {
-        const name = `t${crypto.randomUUID().slice(0, 8)}/dot.png`
+        const name = `t${crypto.randomUUID().slice(0, 8)}-dot.png`
         const png = btoa(String.fromCharCode(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0))
         const saved = await call(ctx, "upload_image", { name, data_base64: `data:image/png;base64,${png}` })
         expect(saved.isError).toBe(false)

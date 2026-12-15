@@ -8,14 +8,14 @@ import { deleteImage, listImages, saveImage, saveImageFromUrl } from "./service"
 export const filesTools: RegisterTools = (server, ctx) => {
     server.registerTool("list_images", {
         description: "Images stored in Gale (event backgrounds, habit tiles, photos). Names are what calendar tags and widgets refer to.",
-        inputSchema: z.object({ prefix: z.string().optional().describe("Only names starting with this, e.g. \"people/\"") }),
+        inputSchema: z.object({ prefix: z.string().optional().describe("Only names starting with this, e.g. \"sun\"") }),
         annotations: { readOnlyHint: true },
     }, ({ prefix }) => run(() => listImages(ctx, prefix)))
 
     server.registerTool("upload_image", {
         description: "Store an image in Gale (private: only Felix, signed in, can see it). Give either base64 data or an https URL to download. Replaces an image with the same name.",
         inputSchema: z.object({
-            name: ImageName.describe("File name, e.g. sun.png or people/mom.jpg"),
+            name: ImageName.describe("File name without folders, e.g. sun.webp"),
             data_base64: z.string().optional().describe("The image bytes, base64-encoded"),
             url: z.string().optional().describe("Or: a public https URL to fetch the image from"),
         }),

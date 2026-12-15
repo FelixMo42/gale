@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { useState } from "react"
 import { api } from "../../api/client"
 import type { WidgetDef } from "../../shell/widget"
 
@@ -9,13 +8,11 @@ import type { WidgetDef } from "../../shell/widget"
  */
 function Images() {
     const client = useQueryClient()
-    const [folder, setFolder] = useState("")
     const { data, error } = useQuery({ queryKey: ["images"], queryFn: () => api.files.images(), retry: false })
     const refresh = () => client.invalidateQueries({ queryKey: ["images"] })
     const upload = useMutation({
         mutationFn: async (files: File[]) => {
-            const prefix = folder.trim().replace(/^\/+|\/+$/g, "")
-            for (const file of files) await api.files.upload(prefix ? `${prefix}/${file.name}` : file.name, file)
+            for (const file of files) await api.files.upload(file.name, file)
         },
         onSettled: refresh,
     })
@@ -24,7 +21,6 @@ function Images() {
     const problem = error ?? upload.error ?? remove.error
     return <div className="images">
         {!error && <div className="form-actions">
-            <input placeholder="Folder (optional), e.g. people" value={folder} onChange={event => setFolder(event.target.value)} />
             <label className="button">
                 {upload.isPending ? "Uploading…" : "Upload images"}
                 <input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" multiple hidden disabled={upload.isPending}

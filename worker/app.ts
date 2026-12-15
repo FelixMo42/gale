@@ -69,7 +69,7 @@ export const app = new Hono<AppEnv>()
     .route("/api/v1", api)
     .get("/auth/google", c => startGoogleAuth(c.env.ctx, c.req.raw))
     .get("/auth/google/callback", c => finishGoogleAuth(c.env.ctx, c.req.raw))
-    // Binary files (images etc) kept in R2, e.g. event backgrounds at /files/.hidden/images/sun.png
+    // Binary files (images etc) kept in R2, e.g. event backgrounds at /files/images/sun.webp
     .get("/files/*", async c => {
         const key = decodeURIComponent(new URL(c.req.url).pathname.slice("/files/".length))
         // With If-None-Match, R2 answers without a body when the browser's copy is current.
