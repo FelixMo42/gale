@@ -37,10 +37,18 @@ function afterSignIn() {
     return next?.startsWith("/authorize?") ? next : null
 }
 
-/** Sign-in state. Any API call answering 401 refreshes it, which swaps Gale for the sign-in screen. */
+/**
+ * Sign-in state. Any API call answering 401 refreshes it, which swaps Gale for the sign-in screen.
+ * The saved copy (see main.tsx) lets the dashboard start loading at once; it is checked again on every page load.
+ */
 function useAuth() {
     const client = useQueryClient()
-    const { data } = useQuery({ queryKey: ["auth"], queryFn: api.auth.status, staleTime: Infinity })
+    const { data } = useQuery({ queryKey: ["auth"], queryFn: api.auth.status, refetchOnWindowFocus: false })
+    // Signed out: forget the data saved on this device.
+    const signedOut = data?.signedIn === false
+    useEffect(() => {
+        if (signedOut) client.removeQueries({ predicate: query => query.queryKey[0] !== "auth" })
+    }, [client, signedOut])
     useEffect(() => {
         const onSignedOut = () => void client.invalidateQueries({ queryKey: ["auth"] })
         window.addEventListener("gale:signed-out", onSignedOut)

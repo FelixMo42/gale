@@ -82,18 +82,21 @@ function withTags(event: CalendarEvent): CalendarEvent {
 
 /** Events overlapping [start, start + days) in Gale's time zone, with series tags filled in. */
 export async function fetchEvents(ctx: Ctx, start: Day, days: number): Promise<CalendarEvent[]> {
-    const events = await listEvents(ctx, {
+    const eventList = listEvents(ctx, {
         timeMin: startOfDayInZone(start, ctx.timeZone).toISOString(),
         timeMax: startOfDayInZone(addDays(start, days), ctx.timeZone).toISOString(),
         singleEvents: "true", orderBy: "startTime",
     })
-    if (!events.some(event => event.recurringEventId)) return events.map(withTags)
-
-    // Exceptions can have their own metadata, so read series tags from the parent events.
-    const parents = await listEvents(ctx, {
+    // Exceptions can have their own metadata, so series tags come from the parent events.
+    // Both lists load at once: waiting for the first to decide on the second doubles the wait.
+    const parentList = listEvents(ctx, {
         singleEvents: "false", privateExtendedProperty: `${TAGGED_SERIES}=1`,
         fields: "items(id,recurringEventId,extendedProperties(private)),nextPageToken",
     })
+    parentList.catch(() => {}) // Awaited below only when a recurring event needs it.
+    const events = await eventList
+    if (!events.some(event => event.recurringEventId)) return events.map(withTags)
+    const parents = await parentList
     const byParent = new Map(parents.filter(event => !event.recurringEventId).map(event => [event.id, seriesTags(event)]))
     return events.map(event => event.recurringEventId
         ? { ...withTags(event), seriesTags: byParent.get(event.recurringEventId) } : withTags(event))

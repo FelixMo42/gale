@@ -39,6 +39,17 @@ describe("tasks", () => {
         expect(calls[2]!.url.searchParams.get("showCompleted")).toBe("false")
     })
 
+    it("loads the tasks of known lists alongside the lists, and skips lists that are gone", async () => {
+        const calls: { url: URL; init: RequestInit }[] = []
+        await withCtx(async ctx => {
+            ctx.kv.set("google.tasks.cache", [{ id: "gone", title: "Old", tasks: [] }, { id: "first", title: "Work", tasks: [] }])
+            const result = await getTasks(ctx)
+            expect(result.tasks.map(item => item.task.id)).toEqual(["open", "later"])
+            // Known lists start before the list of lists comes back.
+            expect(calls.slice(0, 2).map(call => call.url.pathname)).toEqual(["/tasks/v1/lists/gone/tasks", "/tasks/v1/lists/first/tasks"])
+        }, { fake: googleTasks(calls), connected: ["tasks"] })
+    })
+
     it("keeps showing the saved tasks, with an error, when Google fails", async () => {
         await withCtx(async ctx => {
             const first = await getTasks(ctx)

@@ -10,7 +10,6 @@ export function Screen(props: Omit<WidgetProps, "size"> & { screen: ScreenName }
         queryKey: ["layout", props.screen],
         queryFn: () => api.layouts.get(props.screen),
         placeholderData: DEFAULT_LAYOUTS[props.screen],
-        staleTime: Infinity,
     }).data ?? DEFAULT_LAYOUTS[props.screen]
 
     return <div className={`screen screen-${props.screen}`}>
