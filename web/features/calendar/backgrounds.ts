@@ -3,7 +3,7 @@ import type { CalendarEvent } from "../../../worker/features/calendar/schema"
 
 /**
  * Tag → background picture for calendar events. Images live in R2 under
- * /files/.hidden/images/ (moved from the journal folder), or in /public.
+ * /files/.hidden/images/ (names here are relative to that), never in git.
  */
 const whiteTint = "rgba(255, 255, 255, 0.5)"
 const socialTint = "rgba(0, 0, 155, 0.4)"
@@ -24,10 +24,10 @@ const BACKGROUNDS: Background[] = [
     { tags: ["lunch", "dinner"], image: "food.png", tint: greenTint },
     { tags: ["meeting"], image: "meeting.png", tint: "rgba(255, 0, 0, 0.6)" },
     { tags: ["baby"], image: "charles.png", tint: socialTint },
-    { tags: ["rats"], image: "/event-backgrounds/wallhaven-d85qlj.jpg", tint: "rgba(0, 0, 155, 0.3)", filter: "brightness(1.12)", exactTitle: true },
-    { tags: ["media"], image: "/event-backgrounds/degas-ballet-rehearsal.jpg", tint: socialTint, exactTitle: true },
-    { tags: ["party"], image: "/event-backgrounds/feast-of-saint-nicholas.jpg", tint: socialTint, exactTitle: true },
-    { tags: ["nana"], image: "/event-backgrounds/nana-feast-prep.jpg", tint: darkGreenTint, placement: "no-repeat 34% 34% / cover", zoom: 1.5, exactTitle: true },
+    { tags: ["rats"], image: "event-backgrounds/wallhaven-d85qlj.jpg", tint: "rgba(0, 0, 155, 0.3)", filter: "brightness(1.12)", exactTitle: true },
+    { tags: ["media"], image: "event-backgrounds/degas-ballet-rehearsal.jpg", tint: socialTint, exactTitle: true },
+    { tags: ["party"], image: "event-backgrounds/feast-of-saint-nicholas.jpg", tint: socialTint, exactTitle: true },
+    { tags: ["nana"], image: "event-backgrounds/nana-feast-prep.jpg", tint: darkGreenTint, placement: "no-repeat 34% 34% / cover", zoom: 1.5, exactTitle: true },
     ...["eli", "kate", "max", "miles", "mallika"].map(name => ({ tags: [name], image: `${name}.png`, tint: socialTint })),
 ]
 

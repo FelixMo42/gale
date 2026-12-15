@@ -34,8 +34,15 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 .DS_Store
 db.sqlite
 
-# Local calendar background images
-/public/event-backgrounds/*.jpg
+# Pictures live in R2 (see worker/features/files), never in git: some are of people.
+# Only the app icons in public/ are committed.
+*.jpg
+*.jpeg
+*.png
+*.webp
+*.gif
+*.avif
+!/public/icon-*.png
 
 # Wrangler / Vite
 .wrangler
