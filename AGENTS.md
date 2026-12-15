@@ -123,11 +123,9 @@ with statements separated by `--> statement-breakpoint`.
   `await signIn(ctx)` for a session cookie; `worker/test/authenticator.ts` is a software passkey
   that produces real WebAuthn signatures.
 - **Reserved paths:** `/settings`, `/agenda`, `/diary/*` are screens, so notes can't use them.
-- **Images** for event backgrounds and habits are served from R2 at `/files/.hidden/images/*`.
-  R2 isn't enabled on the account yet, so the `FILES` binding is commented out in
-  `cloudflare.config.ts`: these images 404 and uploads answer "R2 isn't turned on" until it is.
-  Tests get a local bucket (`TEST_FILES` in `vitest.config.ts`); pass `withCtx(fn, { files: false })`
-  to test without one.
+- **Images** for event backgrounds and habits are served from R2 (`FILES`, bucket `gale-files`)
+  at `/files/.hidden/images/*`. Local dev and tests use a local bucket.
+  Pass `withCtx(fn, { files: false })` to test the "R2 isn't turned on" path.
 - **MCP tests:** `worker/mcp.test.ts` calls tools through the Hono app with the agent header;
   `worker/oauth.test.ts` runs the whole OAuth flow through the real Worker (`exports.default`).
 - The Cloudflare docs site is reachable through the `cf docs search` command and Context7.

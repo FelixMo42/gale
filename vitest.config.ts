@@ -8,8 +8,7 @@ export default defineConfig({
         cloudflareTest({
             config: "./cloudflare.config.ts",
             // Drizzle's generated migrations import the .sql files as text.
-            // FILES (R2) is commented out in cloudflare.config.ts until R2 is enabled; tests get a local one.
-            miniflare: { modulesRules: [{ type: "Text", include: ["**/*.sql"] }], r2Buckets: ["TEST_FILES"] },
+            miniflare: { modulesRules: [{ type: "Text", include: ["**/*.sql"] }] },
         }),
     ],
     test: { include: ["worker/**/*.test.ts", "shared/**/*.test.ts"] },
