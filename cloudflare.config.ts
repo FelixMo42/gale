@@ -16,11 +16,13 @@ export default defineConfig({
         observability: { enabled: true },
         assets: {
             notFoundHandling: "single-page-application",
-            runWorkerFirst: ["/api/*", "/auth/*", "/files/*"],
+            runWorkerFirst: ["/api/*", "/auth/*", "/files/*", "/mcp", "/mcp/*", "/authorize", "/oauth/*", "/.well-known/*"],
         },
         env: {
             TIME_ZONE: bindings.text("America/Los_Angeles"),
             GOOGLE_CALENDAR_ID: bindings.text("primary"),
+            // OAuth grants and tokens for agents (MCP clients), managed by @cloudflare/workers-oauth-provider.
+            OAUTH_KV: bindings.kv(),
             // FILES: bindings.r2({ name: "gale-files" }), — add back once R2 is enabled on the account
             // (images at /files/* 404 until then).
         },

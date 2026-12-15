@@ -30,7 +30,8 @@ export default defineConfig({
             },
             workbox: {
                 // The app shell works offline; data always comes from the Worker.
-                navigateFallbackDenylist: [/^\/api\//, /^\/auth\//, /^\/files\//],
+                // Pages the Worker serves itself (Google and agent sign-in, images, MCP) must not get the app shell.
+                navigateFallbackDenylist: [/^\/api\//, /^\/auth\//, /^\/files\//, /^\/authorize/, /^\/oauth\//, /^\/mcp/, /^\/\.well-known\//],
                 globIgnores: ["event-backgrounds/**"],
             },
         }),

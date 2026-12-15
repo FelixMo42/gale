@@ -33,3 +33,6 @@ export const PasskeySummary = z.object({
     current: z.boolean(),
 })
 export type PasskeySummary = z.infer<typeof PasskeySummary>
+
+/** An agent (MCP client) Felix allowed in, from GET /api/v1/agents (served by worker/oauth.ts). */
+export type ConnectedAgent = { id: string; name: string; connectedAt: number }

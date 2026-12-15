@@ -26,6 +26,7 @@ export function SignIn({ status }: { status: AuthStatus }) {
 
     return <main className="sign-in">
         <h1>Gale</h1>
+        {new URLSearchParams(window.location.search).get("next")?.startsWith("/authorize?") && <p>Sign in to connect an app to Gale.</p>}
         {setup ? <form onSubmit={event => { event.preventDefault(); void run(() => addPasskey(deviceName(), setupToken || undefined)) }}>
             <p>Create a passkey on this device to finish setting up Gale. You’ll use it to sign in from now on.</p>
             {status.setupTokenRequired && <label>
