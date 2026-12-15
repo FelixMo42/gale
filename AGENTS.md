@@ -44,20 +44,22 @@ widgets show "Connect" links and everything else works.
 
 ```
 cloudflare.config.ts         Worker config (cf CLI): vars, R2, Durable Object, assets routing
-worker/index.ts              Worker entry: forwards /api, /auth, /files to the GaleStore DO
+worker/index.ts              Worker entry: OAuth provider for agents, then forwards to the GaleStore DO
+worker/oauth.ts              Agent consent page (/authorize) and connected-agents API (/api/v1/agents)
+worker/mcp.ts                MCP server at /mcp: lists every feature's tools
 worker/store.ts              GaleStore Durable Object: builds Ctx, hands requests to Hono
 worker/app.ts                Hono app: mounts each feature's API under /api/v1, Google OAuth, /files
-worker/lib/                  context (Ctx, AppError), kv, google (OAuth + fetch), hono helpers
+worker/lib/                  context (Ctx, AppError), kv, google (OAuth + fetch), hono helpers, mcp (run, handleMcp)
 worker/db/                   Drizzle schema + migrations (applied on DO start)
 worker/features/<f>/         schema.ts (zod types shared with web), service.ts (logic),
-                             api.ts (Hono routes), service.test.ts
+                             api.ts (Hono routes), tools.ts (MCP tools), service.test.ts
 web/shell/                   router, widget types, registry, Screen (renders a layout), search
 web/features/<f>/            widgets.ts(x) + components + react-query hooks for feature <f>
 web/api/client.ts            typed fetch wrapper for every /api/v1 endpoint
 shared/time.ts               "YYYY-MM-DD" day math and time zone helpers (worker + web)
 ```
 
-Features: auth (passkeys), tasks, calendar, gmail, habits, journal (notes), layouts.
+Features: auth (passkeys), tasks, calendar, gmail, habits, journal (notes), files (images in R2), layouts.
 
 ## How things fit
 
@@ -73,6 +75,15 @@ Features: auth (passkeys), tasks, calendar, gmail, habits, journal (notes), layo
   The first passkey needs the `GALE_SETUP_TOKEN` secret, except on localhost; after that only
   a signed-in browser can add passkeys (at `/settings`). The relying party is the request's
   host, so production, each Preview and localhost have separate passkeys.
+- **Agents use MCP at `/mcp`** (Streamable HTTP, stateless). They connect with OAuth
+  (`@cloudflare/workers-oauth-provider` in `worker/index.ts`, grants in the `OAUTH_KV` KV namespace,
+  which `cf deploy` provisions): dynamic client registration, then Felix approves at `/authorize`
+  after a passkey sign-in, and revokes at `/settings`. The Worker checks the bearer token and passes the
+  agent to the Durable Object in the `x-gale-agent` header, which it strips from every other request.
+  Tools call the same services as the API; `run()` turns an `AppError` into a tool error the agent reads.
+  OAuth needs https, so MCP works in production and Previews but not in plain-http local dev.
+- **Images live in R2, never in git** (some are photos of people). They're uploaded at `/settings`,
+  through `PUT /api/v1/files/images?name=`, or with the `upload_image` MCP tool.
 - **UI is widgets.** A screen (`diary`, `agenda`, `note`) is a server-stored layout of columns
   of widget ids (`worker/features/layouts/service.ts` has the defaults). A widget gets
   `WidgetProps` (screen, day, month, notePath, size) and fetches its own data.
@@ -85,6 +96,11 @@ with a test, the route to `api.ts`, and the call to `web/api/client.ts`.
 **Add a feature:** create `worker/features/<f>/{schema,service,api}.ts`, mount the api in
 `worker/app.ts`, create `web/features/<f>/widgets.tsx` exporting `WidgetDef[]`, and add it to
 `web/shell/registry.ts`. To show a widget by default, add its id to `DEFAULT_LAYOUTS`.
+
+**Add an MCP tool:** in `features/<f>/tools.ts`, `server.registerTool(name, { description,
+inputSchema: z.object(...), annotations }, args => run(() => service(ctx, ...)))`. Write the description
+for an agent that has never seen Gale. Register a new feature's tools in `FEATURES` in `worker/mcp.ts`
+and add a case to `worker/mcp.test.ts`.
 
 **Change the database:** edit `worker/db/schema.ts`, run `npm run db:generate`, commit the new
 files in `worker/db/migrations/`. Never edit a migration that has shipped. Hand-written SQL
@@ -109,5 +125,9 @@ with statements separated by `--> statement-breakpoint`.
 - **Reserved paths:** `/settings`, `/agenda`, `/diary/*` are screens, so notes can't use them.
 - **Images** for event backgrounds and habits are served from R2 at `/files/.hidden/images/*`.
   R2 isn't enabled on the account yet, so the `FILES` binding is commented out in
-  `cloudflare.config.ts` and these images 404 everywhere for now.
+  `cloudflare.config.ts`: these images 404 and uploads answer "R2 isn't turned on" until it is.
+  Tests get a local bucket (`TEST_FILES` in `vitest.config.ts`); pass `withCtx(fn, { files: false })`
+  to test without one.
+- **MCP tests:** `worker/mcp.test.ts` calls tools through the Hono app with the agent header;
+  `worker/oauth.test.ts` runs the whole OAuth flow through the real Worker (`exports.default`).
 - The Cloudflare docs site is reachable through the `cf docs search` command and Context7.

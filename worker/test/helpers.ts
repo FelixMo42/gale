@@ -14,7 +14,7 @@ export type FakeFetch = (url: URL, init: RequestInit) => Response | Promise<Resp
  * Runs `fn` with a services context backed by a fresh Durable Object SQLite.
  * Google calls go to `fake` (default: fail the test), and the clock is fixed.
  */
-export async function withCtx<T>(fn: (ctx: Ctx) => T | Promise<T>, options: { fake?: FakeFetch; now?: string; connected?: string[] } = {}): Promise<T> {
+export async function withCtx<T>(fn: (ctx: Ctx) => T | Promise<T>, options: { fake?: FakeFetch; now?: string; connected?: string[]; files?: boolean } = {}): Promise<T> {
     const stub = exports.GaleStore.get(exports.GaleStore.newUniqueId()) as DurableObjectStub<GaleStore>
     return runInDurableObject(stub, async (_instance, state) => {
         const sql = state.storage.sql
@@ -30,6 +30,7 @@ export async function withCtx<T>(fn: (ctx: Ctx) => T | Promise<T>, options: { fa
             now: () => clock,
             timeZone: "America/Los_Angeles",
             versions: {},
+            files: options.files === false ? undefined : (env as { TEST_FILES?: R2Bucket }).TEST_FILES,
         }
         if (options.connected) connectGoogle(ctx, options.connected)
         Object.defineProperty(ctx, "setNow", { value: (iso: string) => { clock = new Date(iso) } })

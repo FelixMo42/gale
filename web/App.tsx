@@ -14,14 +14,27 @@ import { localDay } from "./shell/time"
  *   / or /diary/today → today's diary
  *   /diary/YYYY-MM-DD → diary dashboard for that day (?m=YYYY-MM picks the month grid)
  *   /agenda?date=…   → full-width week
- *   /settings        → passkeys and sign out
+ *   /settings        → passkeys, connected agents, images, sign out
+ *   /?next=/authorize?… → back to an agent's connection request after sign-in
  *   /<anything>      → the note <anything>.md
  */
 export function App() {
     const auth = useAuth()
     if (!auth) return null
     if (!auth.signedIn) return <SignIn status={auth} />
+    const next = afterSignIn()
+    if (next) {
+        // An agent's connection request (/authorize) is served by the Worker, not this app.
+        window.location.replace(next)
+        return null
+    }
     return <Gale />
+}
+
+/** Where sign-in should continue: /authorize sends a signed-out browser to /?next=/authorize?…. */
+function afterSignIn() {
+    const next = new URLSearchParams(window.location.search).get("next")
+    return next?.startsWith("/authorize?") ? next : null
 }
 
 /** Sign-in state. Any API call answering 401 refreshes it, which swaps Gale for the sign-in screen. */

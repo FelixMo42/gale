@@ -472,3 +472,12 @@ input[type="search"] {
 .passkeys ul { list-style: none; padding: 0; margin: 0 0 12px; }
 .passkeys li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid #eee; }
 .passkeys li button { margin-left: auto; }
+
+.images { padding: 10px; }
+.images .form-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.images input:not([type]) { font: inherit; padding: 4px 8px; flex: 1; min-width: 140px; }
+.images .button { font: inherit; padding: 4px 10px; border: 1px solid #888; border-radius: 4px; background: #f4f4f4; cursor: pointer; }
+.images ul { list-style: none; padding: 0; margin: 12px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+.images li { display: flex; flex-direction: column; gap: 4px; font-size: 0.8em; }
+.images li img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; background: #eee; }
+.images li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

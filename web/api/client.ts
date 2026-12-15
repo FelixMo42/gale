@@ -4,8 +4,9 @@
  * type error. Future apps (Electron, Android) use these same endpoints.
  */
 import type { PublicKeyCredentialCreationOptionsJSON, PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/browser"
-import type { AuthStatus, PasskeySummary } from "../../worker/features/auth/schema"
+import type { AuthStatus, ConnectedAgent, PasskeySummary } from "../../worker/features/auth/schema"
 import type { CalendarEvent, CalendarResponse, EventInput, TagsInput } from "../../worker/features/calendar/schema"
+import type { ImageSummary } from "../../worker/features/files/schema"
 import type { InboxResponse } from "../../worker/features/gmail/schema"
 import type { HabitName, HabitsResponse } from "../../worker/features/habits/schema"
 import type { Note, NoteSummary, Revision, SearchHit } from "../../worker/features/journal/schema"
@@ -16,13 +17,15 @@ export class ApiError extends Error {
     constructor(message: string, public status: number) { super(message) }
 }
 
+/** Calls the API. A Blob body (an uploaded file) is sent as is; anything else as JSON. */
 async function call<T>(method: string, path: string, body?: unknown, timeoutMs = 20000): Promise<T> {
     let response: Response
+    const raw = body instanceof Blob
     try {
         response = await fetch(`/api/v1${path}`, {
             method,
-            headers: body === undefined ? {} : { "Content-Type": "application/json" },
-            body: body === undefined ? undefined : JSON.stringify(body),
+            headers: body === undefined ? {} : { "Content-Type": raw ? body.type || "application/octet-stream" : "application/json" },
+            body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
             signal: AbortSignal.timeout(timeoutMs),
         })
     } catch {
@@ -53,6 +56,18 @@ export const api = {
         logout: () => call<{ signedIn: false }>("POST", "/auth/logout"),
         passkeys: () => call<{ passkeys: PasskeySummary[] }>("GET", "/auth/passkeys"),
         removePasskey: (id: string) => call<{ removed: true }>("DELETE", `/auth/passkeys/${encodeURIComponent(id)}`),
+    },
+
+    /** Agents connected over MCP (only on https: production and Previews). */
+    agents: {
+        list: () => call<{ agents: ConnectedAgent[] }>("GET", "/agents"),
+        disconnect: (id: string) => call<{ revoked: true }>("DELETE", `/agents/${encodeURIComponent(id)}`),
+    },
+
+    files: {
+        images: (prefix?: string) => call<{ images: ImageSummary[] }>("GET", `/files/images${q({ prefix })}`),
+        upload: (name: string, file: Blob) => call<ImageSummary>("PUT", `/files/images${q({ name })}`, file, 120000),
+        remove: (name: string) => call<{ deleted: true }>("DELETE", `/files/images${q({ name })}`),
     },
 
     tasks: {

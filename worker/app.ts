@@ -1,6 +1,7 @@
 import { Hono } from "hono"
 import { authApi, loadSession, requireSession } from "./features/auth/api"
 import { calendarApi } from "./features/calendar/api"
+import { filesApi } from "./features/files/api"
 import { gmailApi } from "./features/gmail/api"
 import { habitsApi } from "./features/habits/api"
 import { journalApi } from "./features/journal/api"
@@ -9,6 +10,11 @@ import { tasksApi } from "./features/tasks/api"
 import { AppError, today } from "./lib/context"
 import { finishGoogleAuth, googleStatus, startGoogleAuth } from "./lib/google"
 import type { AppEnv } from "./lib/hono"
+import type { Agent } from "./lib/mcp"
+import { serveMcp } from "./mcp"
+
+/** Set by the Worker (worker/index.ts) on /mcp requests whose OAuth token it verified. */
+export const AGENT_HEADER = "x-gale-agent"
 
 /**
  * The JSON API, versioned. Every client (web app, future apps) uses this.
@@ -28,10 +34,18 @@ export const api = new Hono<AppEnv>()
     .route("/habits", habitsApi)
     .route("/notes", journalApi)
     .route("/layouts", layoutsApi)
+    .route("/files", filesApi)
 
 export type Api = typeof api
 
 export const app = new Hono<AppEnv>()
+    // MCP for agents: the Worker already checked the bearer token and says which agent this is.
+    // Bearer tokens aren't sent by browsers on their own, so the cross-site check below doesn't apply.
+    .all("/mcp", async c => {
+        const agent = c.req.header(AGENT_HEADER)
+        if (!agent) return c.json({ error: "Connect with OAuth to use Gale's MCP server." }, 401)
+        return serveMcp(c.req.raw, c.env.ctx, JSON.parse(agent) as Agent)
+    })
     // Browsers send Origin on cross-site writes; refuse those. Native apps and agents send none.
     .use(async (c, next) => {
         const origin = c.req.header("origin")
