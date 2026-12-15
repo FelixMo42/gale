@@ -11,13 +11,16 @@ Rules for anyone (agent or human) working in this repository. `CLAUDE.md` import
 2. **Keep the branch green.** Run `npm run check` (typecheck + tests) before every push.
    CI runs the same check on every pull request, and `main` requires it to pass.
 3. **Open a pull request when the task is done.** Target `main`. Describe what changed
-   and how you checked it (tests, screenshots for UI). Cloudflare Workers Builds deploys a
-   Preview of every pull request branch and comments its URL on the PR; check it there.
-   Previews get their own empty storage. Merging to `main` deploys production
-   (https://gale.felix-3a2.workers.dev) through Workers Builds.
+   and how you checked it (tests, screenshots for UI). Every push to any branch
+   (so every pull request) deploys that branch straight to production (https://gale.felix-3a2.workers.dev, real data)
+   through Workers Builds, and so does merging to `main`. Felix chose this for speed: he is the
+   only user and accepts breakage. So open the PR only once `npm run check` passes, check the
+   change live, and remember the last deploy wins: a branch that lacks newer `main` commits
+   rolls them back until `main` deploys again, so start from a fresh `main`. Database
+   migrations in a branch run against production data as soon as it deploys.
 4. **Felix merges.** Don't merge your own pull request unless Felix asked you to. Merged
    branches are deleted automatically, so start the next task from a fresh `main`.
-5. **Never deploy to production by hand** (`npm run deploy`, `cf deploy`) or change anything
+5. **Never deploy to production by hand** (`npm run deploy`, `cf deploy`); pushes do it. Don't change anything
    in the Cloudflare account unless Felix asked for it in so many words. Don't edit the
    Worker through the dashboard or API either: `cf deploy` refuses to overwrite such edits.
 
