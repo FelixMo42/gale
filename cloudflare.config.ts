@@ -23,8 +23,8 @@ export default defineConfig({
             GOOGLE_CALENDAR_ID: bindings.text("primary"),
             // OAuth grants and tokens for agents (MCP clients), managed by @cloudflare/workers-oauth-provider.
             OAUTH_KV: bindings.kv(),
-            // FILES: bindings.r2({ name: "gale-files" }), — add back once R2 is enabled on the account
-            // (images at /files/* 404 until then).
+            // Images (event backgrounds, habit tiles, photos): never in git. See worker/features/files.
+            FILES: bindings.r2({ name: "gale-files" }),
         },
         exports: {
             // All of Gale's data lives in one SQLite-backed instance (see worker/store.ts).

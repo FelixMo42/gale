@@ -30,7 +30,7 @@ export async function withCtx<T>(fn: (ctx: Ctx) => T | Promise<T>, options: { fa
             now: () => clock,
             timeZone: "America/Los_Angeles",
             versions: {},
-            files: options.files === false ? undefined : (env as { TEST_FILES?: R2Bucket }).TEST_FILES,
+            files: options.files === false ? undefined : env.FILES,
         }
         if (options.connected) connectGoogle(ctx, options.connected)
         Object.defineProperty(ctx, "setNow", { value: (iso: string) => { clock = new Date(iso) } })
