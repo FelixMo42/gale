@@ -11,8 +11,10 @@ Rules for anyone (agent or human) working in this repository. `CLAUDE.md` import
 2. **Keep the branch green.** Run `npm run check` (typecheck + tests) before every push.
    CI runs the same check on every pull request, and `main` requires it to pass.
 3. **Open a pull request when the task is done.** Target `main`. Describe what changed
-   and how you checked it (tests, screenshots for UI). Cloudflare builds a Preview of every
-   pull request; link it in the description when it is up.
+   and how you checked it (tests, screenshots for UI). Cloudflare Workers Builds deploys a
+   Preview of every pull request branch and comments its URL on the PR; check it there.
+   Previews get their own empty storage. Merging to `main` does not deploy production
+   yet: that waits until Cloudflare Access protects the app.
 4. **Felix merges.** Don't merge your own pull request unless Felix asked you to. Merged
    branches are deleted automatically, so start the next task from a fresh `main`.
 5. **Never deploy to production by hand** (`npm run deploy`, `cf deploy`) or change anything
