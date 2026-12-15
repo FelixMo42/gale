@@ -86,7 +86,7 @@ body {
    https://commons.wikimedia.org/wiki/File:Joseph_Mallord_William_Turner_062.jpg */
 .task-list li:first-child {
     background-color: #fff9e8;
-    background-image: linear-gradient(rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.4)), url("/norham-castle-sunrise.jpg");
+    background-image: linear-gradient(rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.4)), url("/files/.hidden/images/norham-castle-sunrise.jpg");
     background-size: cover;
     background-position: center 76%;
 }

@@ -82,8 +82,9 @@ Features: auth (passkeys), tasks, calendar, gmail, habits, journal (notes), file
   agent to the Durable Object in the `x-gale-agent` header, which it strips from every other request.
   Tools call the same services as the API; `run()` turns an `AppError` into a tool error the agent reads.
   OAuth needs https, so MCP works in production and Previews but not in plain-http local dev.
-- **Images live in R2, never in git** (some are photos of people). They're uploaded at `/settings`,
-  through `PUT /api/v1/files/images?name=`, or with the `upload_image` MCP tool.
+- **Images live in R2, never in git** (some are photos of people). `.gitignore` ignores every image
+  except the app icons. Upload at `/settings`, through `PUT /api/v1/files/images?name=`, or with the
+  `upload_image` MCP tool, and refer to them by name (`/files/.hidden/images/<name>`).
 - **UI is widgets.** A screen (`diary`, `agenda`, `note`) is a server-stored layout of columns
   of widget ids (`worker/features/layouts/service.ts` has the defaults). A widget gets
   `WidgetProps` (screen, day, month, notePath, size) and fetches its own data.
