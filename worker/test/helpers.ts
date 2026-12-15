@@ -1,4 +1,5 @@
 import { env, runInDurableObject } from "cloudflare:test"
+import { exports } from "cloudflare:workers"
 import type { Ctx } from "../lib/context"
 import { KV } from "../lib/kv"
 import { openDatabase } from "../db"
@@ -11,7 +12,7 @@ export type FakeFetch = (url: URL, init: RequestInit) => Response | Promise<Resp
  * Google calls go to `fake` (default: fail the test), and the clock is fixed.
  */
 export async function withCtx<T>(fn: (ctx: Ctx) => T | Promise<T>, options: { fake?: FakeFetch; now?: string; connected?: string[] } = {}): Promise<T> {
-    const stub = env.STORE.get(env.STORE.newUniqueId()) as DurableObjectStub<GaleStore>
+    const stub = exports.GaleStore.get(exports.GaleStore.newUniqueId()) as DurableObjectStub<GaleStore>
     return runInDurableObject(stub, async (_instance, state) => {
         const sql = state.storage.sql
         const db = openDatabase(state.storage)

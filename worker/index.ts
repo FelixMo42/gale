@@ -1,14 +1,18 @@
-export { GaleStore } from "./store"
+import { exports } from "cloudflare:workers"
+
+import { GaleStore } from "./store"
+
+export { GaleStore }
 
 /** The single instance that holds all of Gale's data. */
-export function store(env: Env) {
-    return env.STORE.get(env.STORE.idFromName("gale"))
+export function store(): DurableObjectStub<GaleStore> {
+    return exports.GaleStore.getByName("gale")
 }
 
 export default {
-    // Only /api/*, /auth/* and /files/* reach this Worker (see run_worker_first
-    // in wrangler.jsonc); everything else is the web app from static assets.
-    fetch(request, env) {
-        return store(env).fetch(request)
+    // Only /api/*, /auth/* and /files/* reach this Worker (see runWorkerFirst
+    // in cloudflare.config.ts); everything else is the web app from static assets.
+    fetch(request) {
+        return store().fetch(request)
     },
 } satisfies ExportedHandler<Env>

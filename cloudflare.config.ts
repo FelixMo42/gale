@@ -1,0 +1,31 @@
+import { bindings, defineConfig, exports } from "cf/config"
+import * as entrypoint from "./worker/index" with { type: "cf-worker" }
+
+// Gale's Worker. Only /api/*, /auth/* and /files/* reach worker/index.ts;
+// everything else is the React app from the static assets (dist/client).
+//
+// Secrets (not in this file): GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and
+// optionally GOOGLE_REDIRECT_URI. Locally they go in .dev.vars (see
+// .dev.vars.example); worker/secrets.d.ts types them.
+export default defineConfig({
+    worker: {
+        name: "gale",
+        compatibilityDate: "2026-12-01",
+        compatibilityFlags: ["nodejs_compat"],
+        entrypoint,
+        observability: { enabled: true },
+        assets: {
+            notFoundHandling: "single-page-application",
+            runWorkerFirst: ["/api/*", "/auth/*", "/files/*"],
+        },
+        env: {
+            TIME_ZONE: bindings.text("America/Los_Angeles"),
+            GOOGLE_CALENDAR_ID: bindings.text("primary"),
+            FILES: bindings.r2({ name: "gale-files" }),
+        },
+        exports: {
+            // All of Gale's data lives in one SQLite-backed instance (see worker/store.ts).
+            GaleStore: exports.durableObject({ storage: "sqlite" }),
+        },
+    },
+})

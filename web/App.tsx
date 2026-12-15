@@ -8,7 +8,7 @@ import { localDay } from "./shell/time"
 
 /**
  * Routes:
- *   /                → today's diary
+ *   / or /diary/today → today's diary
  *   /diary/YYYY-MM-DD → diary dashboard for that day (?m=YYYY-MM picks the month grid)
  *   /agenda?date=…   → full-width week
  *   /<anything>      → the note <anything>.md
@@ -22,7 +22,7 @@ export function App() {
     const today = localDay()
     let screen: React.ReactNode
     const diary = url.pathname.match(/^\/diary\/(\d{4}-\d{2}-\d{2})$/)
-    if (url.pathname === "/") {
+    if (url.pathname === "/" || url.pathname === "/diary/today") {
         screen = <Redirect to={`/diary/${today}`} />
     } else if (diary && isDay(diary[1]!)) {
         screen = <Screen screen="diary" day={diary[1]!} month={month} />

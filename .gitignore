@@ -41,3 +41,8 @@ db.sqlite
 .wrangler
 .dev.vars
 dev-dist
+
+.dev.vars*
+!.dev.vars.example
+!.env.example
+.cloudflare/
