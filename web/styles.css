@@ -458,3 +458,17 @@ input[type="search"] {
 .minw-0 {
     min-width: 0px;
 }
+
+/* Sign-in screen and passkey settings */
+.sign-in { max-width: 360px; margin: 15vh auto 0; padding: 0 20px; text-align: center; }
+.sign-in h1 { font-size: 2em; margin-bottom: 0.5em; }
+.sign-in form { display: flex; flex-direction: column; gap: 12px; }
+.sign-in label { display: flex; flex-direction: column; gap: 4px; text-align: left; }
+.sign-in input { font: inherit; padding: 8px; border: 1px solid #bbb; border-radius: 4px; }
+.sign-in small, .passkeys small { color: #777; font-size: 0.8em; }
+.sign-in button { font: inherit; padding: 10px; border-radius: 6px; border: 1px solid #888; background: #f4f4f4; cursor: pointer; }
+.error { color: #b00020; }
+.passkeys { padding: 10px; }
+.passkeys ul { list-style: none; padding: 0; margin: 0 0 12px; }
+.passkeys li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid #eee; }
+.passkeys li button { margin-left: auto; }

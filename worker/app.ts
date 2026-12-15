@@ -1,4 +1,5 @@
 import { Hono } from "hono"
+import { authApi, loadSession, requireSession } from "./features/auth/api"
 import { calendarApi } from "./features/calendar/api"
 import { gmailApi } from "./features/gmail/api"
 import { habitsApi } from "./features/habits/api"
@@ -12,8 +13,10 @@ import type { AppEnv } from "./lib/hono"
 /**
  * The JSON API, versioned. Every client (web app, future apps) uses this.
  * Add a feature: write features/<name>/{schema,service,api}.ts and mount it here.
+ * Everything except /auth needs a signed-in session (see `app` below).
  */
 export const api = new Hono<AppEnv>()
+    .route("/auth", authApi)
     .get("/status", c => c.json({
         google: googleStatus(c.env.ctx),
         today: today(c.env.ctx),
@@ -38,6 +41,16 @@ export const app = new Hono<AppEnv>()
         await next()
         c.header("Cache-Control", "no-store")
     })
+    .use(loadSession)
+    // Signed out, only passkey sign-in works. Google's OAuth return also needs the session cookie,
+    // which the browser sends because it is SameSite=Lax and the return is a top-level GET.
+    .use("/api/v1/*", async (c, next) => {
+        if (c.req.path.startsWith("/api/v1/auth/")) return next()
+        return requireSession(c, next)
+    })
+    .use("/auth/google/*", async (c, next) => c.var.session ? next() : c.redirect("/"))
+    .use("/auth/google", async (c, next) => c.var.session ? next() : c.redirect("/"))
+    .use("/files/*", requireSession)
     .route("/api/v1", api)
     .get("/auth/google", c => startGoogleAuth(c.env.ctx, c.req.raw))
     .get("/auth/google/callback", c => finishGoogleAuth(c.env.ctx, c.req.raw))

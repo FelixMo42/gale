@@ -56,7 +56,7 @@ web/api/client.ts            typed fetch wrapper for every /api/v1 endpoint
 shared/time.ts               "YYYY-MM-DD" day math and time zone helpers (worker + web)
 ```
 
-Features: tasks, calendar, gmail, habits, journal (notes), layouts.
+Features: auth (passkeys), tasks, calendar, gmail, habits, journal (notes), layouts.
 
 ## How things fit
 
@@ -67,6 +67,11 @@ Features: tasks, calendar, gmail, habits, journal (notes), layouts.
   async only for Google. Throw `AppError(message, status)` for client errors.
 - **All state is in the one Durable Object** (`getByName("gale")`): `variables` (key/value via
   `ctx.kv`, Google tokens and caches), `notes`, `note_revisions`, and `notes_fts`.
+- **Everything needs a passkey sign-in** except `/api/v1/auth/*` (`features/auth`). Sessions are
+  an HttpOnly `gale_session` cookie (180 days, sliding); only the token's SHA-256 is stored.
+  The first passkey needs the `GALE_SETUP_TOKEN` secret, except on localhost; after that only
+  a signed-in browser can add passkeys (at `/settings`). The relying party is the request's
+  host, so production, each Preview and localhost have separate passkeys.
 - **UI is widgets.** A screen (`diary`, `agenda`, `note`) is a server-stored layout of columns
   of widget ids (`worker/features/layouts/service.ts` has the defaults). A widget gets
   `WidgetProps` (screen, day, month, notePath, size) and fetches its own data.
@@ -97,7 +102,10 @@ with statements separated by `--> statement-breakpoint`.
 - **Prefix queries:** use `PREFIX_END` from `worker/db` for `path < prefix + PREFIX_END`.
   Don't type the escape for U+FFFF into source.
 - **Tests** use `withCtx` from `worker/test/helpers.ts`: a fresh Durable Object per call, a fake
-  `fetch` (unexpected Google calls fail the test) and a fixed clock.
+  `fetch` (unexpected Google calls fail the test) and a fixed clock. API tests need
+  `await signIn(ctx)` for a session cookie; `worker/test/authenticator.ts` is a software passkey
+  that produces real WebAuthn signatures.
+- **Reserved paths:** `/settings`, `/agenda`, `/diary/*` are screens, so notes can't use them.
 - **Images** for event backgrounds and habits are served from R2 at `/files/.hidden/images/*`.
   R2 isn't enabled on the account yet, so the `FILES` binding is commented out in
   `cloudflare.config.ts` and these images 404 everywhere for now.

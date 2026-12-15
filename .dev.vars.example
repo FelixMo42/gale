@@ -2,3 +2,5 @@ GOOGLE_CLIENT_ID=your-client-id
 GOOGLE_CLIENT_SECRET=your-client-secret
 # Defaults to <origin>/auth/google/callback when unset.
 # GOOGLE_REDIRECT_URI=http://localhost:5173/auth/google/callback
+# Needed to create the first passkey anywhere but localhost.
+# GALE_SETUP_TOKEN=any-long-random-string
