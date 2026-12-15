@@ -1,7 +1,7 @@
 import { z } from "zod"
 
-/** Where pictures live in R2; served at /files/.hidden/images/<name> (see web/features/calendar/backgrounds.ts). */
-export const IMAGE_PREFIX = ".hidden/images/"
+/** Where pictures live in R2; served at /files/images/<name> (see web/features/calendar/backgrounds.ts). */
+export const IMAGE_PREFIX = "images/"
 export const MAX_IMAGE_BYTES = 15 * 1024 * 1024
 
 export const IMAGE_TYPES = {

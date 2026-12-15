@@ -5,7 +5,7 @@ import { api } from "../../api/client"
 import type { WidgetDef } from "../../shell/widget"
 
 const tile = (image: string, clickable = true): CSSProperties => ({
-    background: `url(/files/.hidden/images/${image}) center / cover`,
+    background: `url(/files/images/${image}) center / cover`,
     color: "black", padding: "5px", textAlign: "center", cursor: clickable ? "pointer" : "default",
 })
 
@@ -18,13 +18,13 @@ function Habits() {
         onSuccess: result => client.setQueryData(["habits"], result),
     })
     return <div className="flex row">
-        <button type="button" className="flex habit" style={tile("heart.jpg")} onClick={() => tap.mutate("yoga")} title="Yoga streak">
+        <button type="button" className="flex habit" style={tile("heart.webp")} onClick={() => tap.mutate("yoga")} title="Yoga streak">
             {data?.streaks.yoga ?? "—"}
         </button>
-        <div className="flex habit" style={tile("garden.png", false)} title="Consecutive days completing at least three tasks">
+        <div className="flex habit" style={tile("garden.webp", false)} title="Consecutive days completing at least three tasks">
             {data?.grow ?? "—"}
         </div>
-        <button type="button" className="flex habit" style={tile("water.png")} onClick={() => tap.mutate("live")} title="Live streak">
+        <button type="button" className="flex habit" style={tile("water.webp")} onClick={() => tap.mutate("live")} title="Live streak">
             {data?.streaks.live ?? "—"}
         </button>
     </div>

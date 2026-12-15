@@ -10,8 +10,8 @@ describe("images", () => {
     it("saves, lists and deletes images", () => withCtx(async ctx => {
         const dir = unique()
         const saved = await saveImage(ctx, `${dir}sun.png`, PNG)
-        expect(saved).toMatchObject({ name: `${dir}sun.png`, url: `/files/.hidden/images/${dir}sun.png`, size: PNG.byteLength })
-        const object = await ctx.files!.get(`.hidden/images/${dir}sun.png`)
+        expect(saved).toMatchObject({ name: `${dir}sun.png`, url: `/files/images/${dir}sun.png`, size: PNG.byteLength })
+        const object = await ctx.files!.get(`images/${dir}sun.png`)
         expect(object?.httpMetadata?.contentType).toBe("image/png")
         expect((await listImages(ctx, dir)).map(i => i.name)).toEqual([`${dir}sun.png`])
         await deleteImage(ctx, `${dir}sun.png`)
@@ -42,12 +42,12 @@ describe("GET /files", () => {
         const dir = unique()
         await saveImage(ctx, `${dir}sun.png`, PNG)
         const headers = await signIn(ctx)
-        const response = await app.fetch(new Request(`http://localhost/files/.hidden/images/${dir}sun.png`, { headers }), { ctx })
+        const response = await app.fetch(new Request(`http://localhost/files/images/${dir}sun.png`, { headers }), { ctx })
         expect(response.status).toBe(200)
         expect(response.headers.get("cache-control")).toContain("private, max-age=86400")
         const etag = response.headers.get("etag")!
         await response.arrayBuffer()
-        const again = await app.fetch(new Request(`http://localhost/files/.hidden/images/${dir}sun.png`, { headers: { ...headers, "If-None-Match": etag } }), { ctx })
+        const again = await app.fetch(new Request(`http://localhost/files/images/${dir}sun.png`, { headers: { ...headers, "If-None-Match": etag } }), { ctx })
         expect(again.status).toBe(304)
     }))
 

@@ -84,7 +84,8 @@ Features: auth (passkeys), tasks, calendar, gmail, habits, journal (notes), file
   OAuth needs https, so MCP works in production and Previews but not in plain-http local dev.
 - **Images live in R2, never in git** (some are photos of people). `.gitignore` ignores every image
   except the app icons. Upload at `/settings`, through `PUT /api/v1/files/images?name=`, or with the
-  `upload_image` MCP tool, and refer to them by name (`/files/.hidden/images/<name>`).
+  `upload_image` MCP tool, and refer to them by name (`/files/images/<name>`).
+  Gale's own pictures are WebP, at most 1400 px on the long side; convert new ones the same way.
 - **UI is widgets.** A screen (`diary`, `agenda`, `note`) is a server-stored layout of columns
   of widget ids (`worker/features/layouts/service.ts` has the defaults). A widget gets
   `WidgetProps` (screen, day, month, notePath, size) and fetches its own data.
@@ -125,7 +126,7 @@ with statements separated by `--> statement-breakpoint`.
   that produces real WebAuthn signatures.
 - **Reserved paths:** `/settings`, `/agenda`, `/diary/*` are screens, so notes can't use them.
 - **Images** for event backgrounds and habits are served from R2 (`FILES`, bucket `gale-files`)
-  at `/files/.hidden/images/*`. Local dev and tests use a local bucket.
+  at `/files/images/*`. Local dev and tests use a local bucket.
   Pass `withCtx(fn, { files: false })` to test the "R2 isn't turned on" path.
 - **MCP tests:** `worker/mcp.test.ts` calls tools through the Hono app with the agent header;
   `worker/oauth.test.ts` runs the whole OAuth flow through the real Worker (`exports.default`).
