@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { withCtx } from "../../test/helpers"
+import { app } from "../../app"
+import { signIn, withCtx } from "../../test/helpers"
 import { deleteImage, listImages, saveImage, saveImageFromUrl } from "./service"
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])
@@ -34,4 +35,24 @@ describe("images", () => {
     it("explains when R2 isn't turned on", () => withCtx(async ctx => {
         await expect(saveImage(ctx, "a.png", PNG)).rejects.toThrow("R2")
     }, { files: false }))
+})
+
+describe("GET /files", () => {
+    it("lets the browser cache images", () => withCtx(async ctx => {
+        const dir = unique()
+        await saveImage(ctx, `${dir}sun.png`, PNG)
+        const headers = await signIn(ctx)
+        const response = await app.fetch(new Request(`http://localhost/files/.hidden/images/${dir}sun.png`, { headers }), { ctx })
+        expect(response.status).toBe(200)
+        expect(response.headers.get("cache-control")).toContain("private, max-age=86400")
+        const etag = response.headers.get("etag")!
+        await response.arrayBuffer()
+        const again = await app.fetch(new Request(`http://localhost/files/.hidden/images/${dir}sun.png`, { headers: { ...headers, "If-None-Match": etag } }), { ctx })
+        expect(again.status).toBe(304)
+    }))
+
+    it("keeps the API out of caches", () => withCtx(async ctx => {
+        const response = await app.fetch(new Request("http://localhost/api/v1/status", { headers: await signIn(ctx) }), { ctx })
+        expect(response.headers.get("cache-control")).toBe("no-store")
+    }))
 })

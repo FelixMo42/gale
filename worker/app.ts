@@ -53,7 +53,8 @@ export const app = new Hono<AppEnv>()
             return c.json({ error: "Cross-origin request refused." }, 403)
         }
         await next()
-        c.header("Cache-Control", "no-store")
+        // API answers are personal and change often. Routes that can be cached (/files) say so themselves.
+        if (!c.res.headers.has("Cache-Control")) c.header("Cache-Control", "no-store")
     })
     .use(loadSession)
     // Signed out, only passkey sign-in works. Google's OAuth return also needs the session cookie,
@@ -71,12 +72,16 @@ export const app = new Hono<AppEnv>()
     // Binary files (images etc) kept in R2, e.g. event backgrounds at /files/.hidden/images/sun.png
     .get("/files/*", async c => {
         const key = decodeURIComponent(new URL(c.req.url).pathname.slice("/files/".length))
-        const object = key && await c.env.ctx.files?.get(key)
+        // With If-None-Match, R2 answers without a body when the browser's copy is current.
+        const object = key && await c.env.ctx.files?.get(key, { onlyIf: c.req.raw.headers })
         if (!object) return c.notFound()
         const headers = new Headers()
         object.writeHttpMetadata(headers)
         headers.set("etag", object.httpEtag)
-        headers.set("Cache-Control", "private, max-age=3600")
+        // Signed-in only, so never in a shared cache. The browser reuses an image for a day without
+        // asking, then shows its copy while it checks the etag in the background.
+        headers.set("Cache-Control", "private, max-age=86400, stale-while-revalidate=2592000")
+        if (!("body" in object)) return new Response(null, { status: 304, headers })
         return new Response(object.body, { headers })
     })
     .notFound(c => c.json({ error: "Not found." }, 404))

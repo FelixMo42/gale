@@ -37,15 +37,22 @@ async function allPages<T>(ctx: Ctx, path: string, parameters: Record<string, st
     return items
 }
 
-/** Every open task in every list, straight from Google. */
+/**
+ * Every open task in every list, straight from Google. Lists rarely change, so
+ * the tasks of the lists seen last time load alongside the list of lists
+ * instead of after it: one round trip to Google instead of two.
+ */
 export async function fetchOpenTasks(ctx: Ctx): Promise<GoogleTaskList[]> {
+    const openTasks = async (id: string) => (await allPages<GoogleTask>(ctx, `lists/${encodeURIComponent(id)}/tasks`, {
+        showCompleted: "false", showDeleted: "false", showHidden: "false", showAssigned: "true",
+    })).filter(task => task.status === "needsAction" && !task.deleted && !task.hidden)
+    const early = new Map(cachedTasks(ctx).map(list => {
+        const tasks = openTasks(list.id)
+        tasks.catch(() => {}) // Awaited below only if the list still exists.
+        return [list.id, tasks]
+    }))
     const lists = await allPages<{ id: string; title: string }>(ctx, "users/@me/lists")
-    return Promise.all(lists.map(async list => ({
-        ...list,
-        tasks: (await allPages<GoogleTask>(ctx, `lists/${encodeURIComponent(list.id)}/tasks`, {
-            showCompleted: "false", showDeleted: "false", showHidden: "false", showAssigned: "true",
-        })).filter(task => task.status === "needsAction" && !task.deleted && !task.hidden),
-    })))
+    return Promise.all(lists.map(async list => ({ ...list, tasks: await (early.get(list.id) ?? openTasks(list.id)) })))
 }
 
 /** Refresh from Google, falling back to the saved copy on failure. */
