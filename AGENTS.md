@@ -13,12 +13,13 @@ Rules for anyone (agent or human) working in this repository. `CLAUDE.md` import
 3. **Open a pull request when the task is done.** Target `main`. Describe what changed
    and how you checked it (tests, screenshots for UI). Cloudflare Workers Builds deploys a
    Preview of every pull request branch and comments its URL on the PR; check it there.
-   Previews get their own empty storage. Merging to `main` does not deploy production
-   yet: that waits until Cloudflare Access protects the app.
+   Previews get their own empty storage. Merging to `main` deploys production
+   (https://gale.felix-3a2.workers.dev) through Workers Builds.
 4. **Felix merges.** Don't merge your own pull request unless Felix asked you to. Merged
    branches are deleted automatically, so start the next task from a fresh `main`.
 5. **Never deploy to production by hand** (`npm run deploy`, `cf deploy`) or change anything
-   in the Cloudflare account unless Felix asked for it in so many words.
+   in the Cloudflare account unless Felix asked for it in so many words. Don't edit the
+   Worker through the dashboard or API either: `cf deploy` refuses to overwrite such edits.
 
 Felix's personal dashboard and journal: a diary page (month grid, Google Tasks,
 Gmail inbox, habits, Google Calendar week), an agenda page, and Markdown notes.
