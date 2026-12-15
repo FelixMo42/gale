@@ -22,7 +22,7 @@ Rules for anyone (agent or human) working in this repository. `CLAUDE.md` import
    Worker through the dashboard or API either: `cf deploy` refuses to overwrite such edits.
 
 Felix's personal dashboard and journal: a diary page (month grid, Google Tasks,
-Gmail inbox, habits, Google Calendar week), an agenda page, and Markdown notes.
+Gmail inbox, habits, Google Calendar week) and Markdown notes.
 Single user. Runs on Cloudflare: one Worker, one SQLite-backed Durable Object,
 an R2 bucket, and a React PWA served as static assets.
 
@@ -86,7 +86,7 @@ Features: auth (passkeys), tasks, calendar, gmail, habits, journal (notes), file
   except the app icons. Upload at `/settings`, through `PUT /api/v1/files/images?name=`, or with the
   `upload_image` MCP tool, and refer to them by name (`/files/images/<name>`).
   Gale's own pictures are WebP, at most 1400 px on the long side; convert new ones the same way.
-- **UI is widgets.** A screen (`diary`, `agenda`, `note`) is a server-stored layout of columns
+- **UI is widgets.** A screen (`diary`, `note`, `settings`) is a server-stored layout of columns
   of widget ids (`worker/features/layouts/service.ts` has the defaults). A widget gets
   `WidgetProps` (screen, day, month, notePath, size) and fetches its own data.
 
@@ -124,7 +124,7 @@ with statements separated by `--> statement-breakpoint`.
   `fetch` (unexpected Google calls fail the test) and a fixed clock. API tests need
   `await signIn(ctx)` for a session cookie; `worker/test/authenticator.ts` is a software passkey
   that produces real WebAuthn signatures.
-- **Reserved paths:** `/settings`, `/agenda`, `/diary/*` are screens, so notes can't use them.
+- **Reserved paths:** `/settings` and `/diary/*` are screens, so notes can't use them.
 - **Images** for event backgrounds and habits are served from R2 (`FILES`, bucket `gale-files`)
   at `/files/images/*`. Local dev and tests use a local bucket.
   Pass `withCtx(fn, { files: false })` to test the "R2 isn't turned on" path.

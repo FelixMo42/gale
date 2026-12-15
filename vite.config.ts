@@ -25,7 +25,6 @@ export default defineConfig({
                 ],
                 shortcuts: [
                     { name: "Today", url: "/" },
-                    { name: "Agenda", url: "/agenda" },
                 ],
             },
             workbox: {
