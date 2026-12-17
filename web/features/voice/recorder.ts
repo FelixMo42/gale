@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react"
+import { holdUpdates } from "../../shell/update"
 
 /**
  * Records from the microphone with MediaRecorder. Android Chrome records Opus
@@ -12,10 +13,10 @@ export const MAX_RECORDING_MS = 90 * 60 * 1000
 export type Finished = { blob: Blob; recordedAt: number; durationMs: number }
 type Phase = { kind: "idle" } | { kind: "starting" } | { kind: "recording"; startedAt: number } | { kind: "error"; message: string }
 
-export function useRecorder(onFinished: (recording: Finished) => void) {
+export function useRecorder(onFinished: (recording: Finished) => void | Promise<void>) {
     const [phase, setPhase] = useState<Phase>({ kind: "idle" })
     const [elapsed, setElapsed] = useState(0)
-    const session = useRef<{ recorder: MediaRecorder; stream: MediaStream; wakeLock?: WakeLockSentinel; cancelled: boolean } | null>(null)
+    const session = useRef<{ recorder: MediaRecorder; stream: MediaStream; wakeLock?: WakeLockSentinel; cancelled: boolean; release(): void } | null>(null)
     const finished = useRef(onFinished)
     finished.current = onFinished
 
@@ -62,10 +63,13 @@ export function useRecorder(onFinished: (recording: Finished) => void) {
             void current?.wakeLock?.release().catch(() => {})
             setPhase({ kind: "idle" })
             setElapsed(0)
-            if (current?.cancelled || !chunks.length) return
-            finished.current({ blob: new Blob(chunks, { type: recorder.mimeType || mimeType || "audio/webm" }), recordedAt, durationMs: performance.now() - startedAt })
+            if (current?.cancelled || !chunks.length) return current?.release()
+            // Updates wait until the recording is safely stored on the phone.
+            void Promise.resolve(finished.current({ blob: new Blob(chunks, { type: recorder.mimeType || mimeType || "audio/webm" }), recordedAt, durationMs: performance.now() - startedAt }))
+                .catch(() => {}).finally(() => current?.release())
         }
-        session.current = { recorder, stream, cancelled: false }
+        // Don't let an app update reload the page mid-sentence.
+        session.current = { recorder, stream, cancelled: false, release: holdUpdates("recording") }
         // Keep the screen on while talking, so the phone doesn't sleep and cut the recording.
         navigator.wakeLock?.request("screen").then(lock => { if (session.current) session.current.wakeLock = lock; else void lock.release() }).catch(() => {})
         recorder.start(1000)

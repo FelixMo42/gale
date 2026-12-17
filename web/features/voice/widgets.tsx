@@ -18,7 +18,7 @@ function Record({ size }: WidgetProps) {
     const [saved, setSaved] = useState(false)
     const recorder = useRecorder(recording => {
         setSaved(true)
-        void enqueue({ id: crypto.randomUUID(), ...recording })
+        return enqueue({ id: crypto.randomUUID(), ...recording })
     })
     const recording = recorder.phase.kind === "recording"
 
