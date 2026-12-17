@@ -57,9 +57,11 @@ web/shell/                   router, widget types, registry, Screen (renders a l
 web/features/<f>/            widgets.ts(x) + components + react-query hooks for feature <f>
 web/api/client.ts            typed fetch wrapper for every /api/v1 endpoint
 shared/time.ts               "YYYY-MM-DD" day math and time zone helpers (worker + web)
+android/                     native Android app for home screen widgets (Kotlin, Glance); see android/README.md
 ```
 
-Features: auth (passkeys), tasks, calendar, gmail, habits, journal (notes), files (images in R2), layouts.
+Features: auth (passkeys), tasks, calendar, gmail, habits, journal (notes), files (images in R2), layouts,
+devices (read-only tokens for the Android widgets).
 
 ## How things fit
 
@@ -82,6 +84,10 @@ Features: auth (passkeys), tasks, calendar, gmail, habits, journal (notes), file
   agent to the Durable Object in the `x-gale-agent` header, which it strips from every other request.
   Tools call the same services as the API; `run()` turns an `AppError` into a tool error the agent reads.
   OAuth needs https, so MCP works in production and Previews but not in plain-http local dev.
+- **Android widgets use device tokens.** A widget can't sign in with a passkey, so a signed-in browser
+  links the phone at `/settings` (`features/devices`): a `gale_dev_…` bearer token, stored hashed as
+  `device.<sha-256>` in `variables`, that opens only `GET /api/v1/devices/today` (one summary per refresh).
+  The app lives in `android/`; the `android` workflow builds its APK (this cloud setup has no Android SDK).
 - **Images live in R2, never in git** (some are photos of people). `.gitignore` ignores every image
   except the app icons. Upload at `/settings`, through `PUT /api/v1/files/images?name=`, or with the
   `upload_image` MCP tool, and refer to them by name (`/files/images/<name>`).

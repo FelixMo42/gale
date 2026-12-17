@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Gale</string>
+    <string name="today_widget_name">Gale today</string>
+    <string name="today_widget_description">Today’s calendar, tasks and habits from Gale</string>
+</resources>
