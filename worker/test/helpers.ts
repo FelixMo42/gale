@@ -9,16 +9,19 @@ import { createSession } from "../features/auth/service"
 import type { GaleStore } from "../store"
 
 export type FakeFetch = (url: URL, init: RequestInit) => Response | Promise<Response>
+/** Stands in for Workers AI: gets the model and its input, returns the model's answer (or throws). */
+export type FakeAi = (model: string, input: Record<string, unknown>) => unknown
 
 /**
  * Runs `fn` with a services context backed by a fresh Durable Object SQLite.
  * Google calls go to `fake` (default: fail the test), and the clock is fixed.
  */
-export async function withCtx<T>(fn: (ctx: Ctx) => T | Promise<T>, options: { fake?: FakeFetch; now?: string; connected?: string[]; files?: boolean } = {}): Promise<T> {
+export async function withCtx<T>(fn: (ctx: Ctx) => T | Promise<T>, options: { fake?: FakeFetch; now?: string; connected?: string[]; files?: boolean; ai?: FakeAi } = {}): Promise<T> {
     const stub = exports.GaleStore.get(exports.GaleStore.newUniqueId()) as DurableObjectStub<GaleStore>
     return runInDurableObject(stub, async (_instance, state) => {
         const sql = state.storage.sql
         const db = openDatabase(state.storage)
+        const wakes: number[] = []
         let clock = new Date(options.now ?? "2026-12-14T20:00:00Z")
         const ctx: Ctx = {
             kv: new KV(db), db, sql, env: { ...env, GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "secret" },
@@ -31,8 +34,12 @@ export async function withCtx<T>(fn: (ctx: Ctx) => T | Promise<T>, options: { fa
             timeZone: "America/Los_Angeles",
             versions: {},
             files: options.files === false ? undefined : env.FILES,
+            ai: options.ai && ({ run: async (model: string, input: Record<string, unknown>) => options.ai!(model, input) } as unknown as Ai),
+            // Background work doesn't run by itself in tests: call it (e.g. transcribeNext) directly. wakes() lists the requests.
+            wake: async (delayMs = 0) => { wakes.push(delayMs) },
         }
         if (options.connected) connectGoogle(ctx, options.connected)
+        Object.defineProperty(ctx, "wakes", { value: wakes })
         Object.defineProperty(ctx, "setNow", { value: (iso: string) => { clock = new Date(iso) } })
         return fn(ctx)
     })
@@ -49,6 +56,11 @@ export function connectGoogle(ctx: Ctx, scopes: string[]) {
         access_token: "test-token", refresh_token: "refresh", expires_at: Date.parse("2100-01-01"),
         scope: scopes.map(s => urls[s]).join(" "),
     })
+}
+
+/** The delays (ms) services asked background work to run after, via ctx.wake(). */
+export function wakes(ctx: Ctx): number[] {
+    return (ctx as Ctx & { wakes: number[] }).wakes
 }
 
 export function setNow(ctx: Ctx, iso: string) {

@@ -14,6 +14,13 @@ export type Ctx = {
     sql: SqlStorage
     env: Env
     files?: R2Bucket
+    /** Workers AI (transcription). Missing when the AI binding isn't configured. */
+    ai?: Ai
+    /**
+     * Asks for background work (worker/lib/background.ts) to run in `delayMs`, without
+     * keeping the current request waiting. Uses the Durable Object's alarm.
+     */
+    wake: (delayMs?: number) => Promise<void>
     fetch: typeof fetch
     now: () => Date
     timeZone: string

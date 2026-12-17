@@ -475,3 +475,29 @@ input[type="search"] {
 .images li { display: flex; flex-direction: column; gap: 4px; font-size: 0.8em; }
 .images li img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; background: #eee; }
 .images li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Audio notes (web/features/voice) */
+.voice-record { display: flex; align-items: center; gap: 12px; padding: 10px; }
+.voice-record-main { padding: 16px 10px; }
+.voice-status { flex: 1; min-width: 0; font-size: 0.8em; }
+.voice-button { flex: none; width: 48px; height: 48px; border-radius: 50%; border: 2px solid #c62828; background: white; cursor: pointer; display: grid; place-items: center; padding: 0; touch-action: manipulation; }
+.voice-record-main .voice-button { width: 72px; height: 72px; }
+.voice-icon { width: 40%; height: 40%; border-radius: 50%; background: #c62828; transition: border-radius 0.15s; }
+.voice-button.recording { background: #ffebee; animation: voice-pulse 1.5s ease-in-out infinite; }
+.voice-button.recording .voice-icon { border-radius: 3px; }
+@keyframes voice-pulse { 50% { box-shadow: 0 0 0 8px rgba(198, 40, 40, 0.15); } }
+.voice-cancel { font: inherit; font-size: 0.8em; padding: 4px 10px; border: 1px solid #bbb; border-radius: 4px; background: #f4f4f4; }
+.voice-notes { padding: 10px; }
+.voice-notes input[type=search] { width: 100%; padding: 8px; border: 1px solid #bbb; border-radius: 4px; }
+.voice-notes ul { list-style: none; padding: 0; margin: 8px 0 0; }
+.voice-note { padding: 10px 0; border-bottom: 1px solid #eee; }
+.voice-note p { margin: 6px 0; }
+.voice-note-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.voice-note-head small { font-size: 0.75em; }
+.voice-tag { font-size: 0.7em; padding: 1px 6px; border-radius: 8px; background: #eef; }
+.voice-summary { font-style: italic; }
+.voice-transcript { white-space: pre-wrap; cursor: pointer; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.voice-transcript.open { display: block; }
+.voice-note-actions { display: flex; align-items: center; gap: 10px; }
+.voice-note-actions audio { flex: 1; min-width: 0; height: 36px; }
+.voice-note button { font-size: 0.8em; }

@@ -7,6 +7,7 @@ import { habitsApi } from "./features/habits/api"
 import { journalApi } from "./features/journal/api"
 import { layoutsApi } from "./features/layouts/api"
 import { tasksApi } from "./features/tasks/api"
+import { voiceApi } from "./features/voice/api"
 import { AppError, today } from "./lib/context"
 import { finishGoogleAuth, googleStatus, startGoogleAuth } from "./lib/google"
 import type { AppEnv } from "./lib/hono"
@@ -35,6 +36,7 @@ export const api = new Hono<AppEnv>()
     .route("/notes", journalApi)
     .route("/layouts", layoutsApi)
     .route("/files", filesApi)
+    .route("/voice", voiceApi)
 
 export type Api = typeof api
 

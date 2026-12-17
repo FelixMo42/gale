@@ -25,6 +25,7 @@ export default defineConfig({
                 ],
                 shortcuts: [
                     { name: "Today", url: "/" },
+                    { name: "Record audio note", short_name: "Record", url: "/voice?record=1" },
                 ],
             },
             workbox: {

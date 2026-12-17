@@ -5,6 +5,7 @@ import { gmailTools } from "./features/gmail/tools"
 import { habitsTools } from "./features/habits/tools"
 import { journalTools } from "./features/journal/tools"
 import { tasksTools } from "./features/tasks/tools"
+import { voiceTools } from "./features/voice/tools"
 import type { Ctx } from "./lib/context"
 import { googleStatus } from "./lib/google"
 import { handleMcp, run, type Agent, type RegisterTools } from "./lib/mcp"
@@ -24,6 +25,6 @@ const generalTools: RegisterTools = (server, ctx, agent) => {
     }))
 }
 
-const FEATURES = [generalTools, journalTools, tasksTools, calendarTools, habitsTools, gmailTools, filesTools]
+const FEATURES = [generalTools, journalTools, tasksTools, calendarTools, habitsTools, gmailTools, filesTools, voiceTools]
 
 export const serveMcp = (request: Request, ctx: Ctx, agent: Agent) => handleMcp(request, ctx, agent, FEATURES)

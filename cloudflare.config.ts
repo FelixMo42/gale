@@ -25,6 +25,9 @@ export default defineConfig({
             OAUTH_KV: bindings.kv(),
             // Images (event backgrounds, habit tiles, photos): never in git. See worker/features/files.
             FILES: bindings.r2({ name: "gale-files" }),
+            // Workers AI: transcribes audio notes in the background (see worker/features/voice).
+            // Always remote, even in local dev; tests use a fake (worker/test/helpers.ts).
+            AI: bindings.ai(),
         },
         exports: {
             // All of Gale's data lives in one SQLite-backed instance (see worker/store.ts).

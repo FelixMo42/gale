@@ -7,6 +7,8 @@ export default defineConfig({
     plugins: [
         cloudflareTest({
             config: "./cloudflare.config.ts",
+            // Workers AI only runs remotely; tests use a fake instead (see withCtx), so no Cloudflare login is needed.
+            remoteBindings: false,
             // Drizzle's generated migrations import the .sql files as text.
             miniflare: { modulesRules: [{ type: "Text", include: ["**/*.sql"] }] },
         }),

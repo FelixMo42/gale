@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { AGENT_HEADER, app } from "./app"
 import type { Ctx } from "./lib/context"
+import { saveVoiceNote, transcribeNext } from "./features/voice/service"
 import { withCtx } from "./test/helpers"
 import { parseMcp } from "./test/mcp"
 
@@ -37,6 +38,7 @@ describe("MCP server", () => {
             "get_today", "search_notes", "read_note", "write_note", "append_to_note", "restore_note_revision",
             "list_tasks", "create_task", "list_events", "create_event", "get_habits", "record_habit",
             "read_inbox", "list_images", "upload_image", "delete_image",
+            "list_voice_notes", "read_voice_note", "search_voice_notes", "update_voice_note",
         ]))
     }))
 
@@ -72,4 +74,17 @@ describe("MCP server", () => {
         expect(saved.json()).toMatchObject({ name, size: 9 })
         expect((await call(ctx, "upload_image", { name })).isError).toBe(true)
     }))
+
+    it("lets agents find audio notes and mark them processed", () => withCtx(async ctx => {
+        const webm = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 1, 2, 3])
+        const { id } = await saveVoiceNote(ctx, webm, { contentType: "audio/webm" })
+        await transcribeNext(ctx)
+        const [listed] = (await call(ctx, "list_voice_notes", { unprocessed: true })).json() as { id: string; transcript: string; audio_url?: string }[]
+        expect(listed).toMatchObject({ id, transcript: "Plan the spring garden" })
+        expect(listed!.audio_url).toBeUndefined()
+        expect((await call(ctx, "search_voice_notes", { query: "garden" })).text).toContain(id)
+        await call(ctx, "update_voice_note", { id, summary: "Garden plans", tags: ["garden"], processed: true })
+        expect((await call(ctx, "read_voice_note", { id })).json()).toMatchObject({ summary: "Garden plans", tags: ["garden"] })
+        expect((await call(ctx, "list_voice_notes", { unprocessed: true })).json()).toEqual([])
+    }, { ai: () => ({ text: "Plan the spring garden" }) }))
 })

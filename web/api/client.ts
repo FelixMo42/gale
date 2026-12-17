@@ -12,6 +12,7 @@ import type { HabitName, HabitsResponse } from "../../worker/features/habits/sch
 import type { Note, NoteSummary, Revision, SearchHit } from "../../worker/features/journal/schema"
 import type { Layout, Screen } from "../../worker/features/layouts/schema"
 import type { GoogleTask, OrderedTask, TaskRef, TasksResponse } from "../../worker/features/tasks/schema"
+import type { UpdateVoiceNote, VoiceNote, VoiceSearchHit, VoiceStatus } from "../../worker/features/voice/schema"
 
 export class ApiError extends Error {
     constructor(message: string, public status: number) { super(message) }
@@ -102,6 +103,18 @@ export const api = {
         backlinks: (path: string) => call<{ notes: NoteSummary[] }>("GET", `/notes/backlinks${q({ path })}`),
         revisions: (path: string) => call<{ revisions: Revision[] }>("GET", `/notes/revisions${q({ path })}`),
         restore: (path: string, id: number) => call<Note>("POST", `/notes/revisions/${id}/restore${q({ path })}`),
+    },
+
+    /** Audio notes: upload answers at once, transcription happens in the background. */
+    voice: {
+        list: (params: { limit?: number; before?: number; status?: VoiceStatus } = {}) => call<{ notes: VoiceNote[] }>("GET", `/voice${q(params)}`),
+        search: (text: string) => call<{ hits: VoiceSearchHit[] }>("GET", `/voice/search${q({ q: text })}`),
+        get: (id: string) => call<VoiceNote>("GET", `/voice/${encodeURIComponent(id)}`),
+        upload: (audio: Blob, params: { duration_ms?: number; recorded_at?: number }) =>
+            call<VoiceNote>("POST", `/voice${q(params)}`, audio, 300000),
+        update: (id: string, update: UpdateVoiceNote) => call<VoiceNote>("PATCH", `/voice/${encodeURIComponent(id)}`, update),
+        retry: (id: string) => call<VoiceNote>("POST", `/voice/${encodeURIComponent(id)}/retry`),
+        remove: (id: string) => call<{ deleted: true }>("DELETE", `/voice/${encodeURIComponent(id)}`),
     },
 
     layouts: {

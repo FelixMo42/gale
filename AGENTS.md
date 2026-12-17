@@ -49,7 +49,8 @@ worker/oauth.ts              Agent consent page (/authorize) and connected-agent
 worker/mcp.ts                MCP server at /mcp: lists every feature's tools
 worker/store.ts              GaleStore Durable Object: builds Ctx, hands requests to Hono
 worker/app.ts                Hono app: mounts each feature's API under /api/v1, Google OAuth, /files
-worker/lib/                  context (Ctx, AppError), kv, google (OAuth + fetch), hono helpers, mcp (run, handleMcp)
+worker/lib/                  context (Ctx, AppError), kv, google (OAuth + fetch), hono helpers, mcp (run, handleMcp),
+                             background (jobs the Durable Object alarm runs after ctx.wake())
 worker/db/                   Drizzle schema + migrations (applied on DO start)
 worker/features/<f>/         schema.ts (zod types shared with web), service.ts (logic),
                              api.ts (Hono routes), tools.ts (MCP tools), service.test.ts
@@ -59,7 +60,8 @@ web/api/client.ts            typed fetch wrapper for every /api/v1 endpoint
 shared/time.ts               "YYYY-MM-DD" day math and time zone helpers (worker + web)
 ```
 
-Features: auth (passkeys), tasks, calendar, gmail, habits, journal (notes), files (images in R2), layouts.
+Features: auth (passkeys), tasks, calendar, gmail, habits, journal (notes), files (images in R2), layouts,
+voice (audio notes: recordings in R2, transcribed in the background by Workers AI Whisper).
 
 ## How things fit
 
@@ -86,6 +88,13 @@ Features: auth (passkeys), tasks, calendar, gmail, habits, journal (notes), file
   except the app icons. Upload at `/settings`, through `PUT /api/v1/files/images?name=`, or with the
   `upload_image` MCP tool, and refer to them by name (`/files/images/<name>`).
   Gale's own pictures are WebP, at most 1400 px on the long side; convert new ones the same way.
+- **Background work runs on the Durable Object's alarm.** A service that queues work calls
+  `await ctx.wake()`; `alarm()` in `worker/store.ts` runs every job in `BACKGROUND_JOBS`
+  (`worker/lib/background.ts`). Each job does one small step and returns the delay until it wants to run
+  again, or null. Audio notes use this: `POST /api/v1/voice` stores the recording and answers at once,
+  then `transcribeNext` sends it to Whisper (`ctx.ai`, the `AI` binding), retrying with backoff.
+  Later batch processing (summaries, linking to projects) belongs here as another job, or is done by an
+  agent with `list_voice_notes({ unprocessed: true })` and `update_voice_note({ processed: true })`.
 - **UI is widgets.** A screen (`diary`, `note`, `settings`) is a server-stored layout of columns
   of widget ids (`worker/features/layouts/service.ts` has the defaults). A widget gets
   `WidgetProps` (screen, day, month, notePath, size) and fetches its own data.
@@ -124,10 +133,13 @@ with statements separated by `--> statement-breakpoint`.
   `fetch` (unexpected Google calls fail the test) and a fixed clock. API tests need
   `await signIn(ctx)` for a session cookie; `worker/test/authenticator.ts` is a software passkey
   that produces real WebAuthn signatures.
-- **Reserved paths:** `/settings` and `/diary/*` are screens, so notes can't use them.
+- **Reserved paths:** `/settings`, `/voice` and `/diary/*` are screens, so notes can't use them.
 - **Images** for event backgrounds and habits are served from R2 (`FILES`, bucket `gale-files`)
   at `/files/images/*`. Local dev and tests use a local bucket.
   Pass `withCtx(fn, { files: false })` to test the "R2 isn't turned on" path.
+- **Workers AI** has no local simulation: `npm run dev` needs `cf` to be signed in (it calls the real model),
+  and tests run with `remoteBindings: false` and a fake (`withCtx(fn, { ai: (model, input) => answer })`).
+  In tests background jobs don't run by themselves; call them (e.g. `transcribeNext(ctx)`) and check `wakes(ctx)`.
 - **MCP tests:** `worker/mcp.test.ts` calls tools through the Hono app with the agent header;
   `worker/oauth.test.ts` runs the whole OAuth flow through the real Worker (`exports.default`).
 - The Cloudflare docs site is reachable through the `cf docs search` command and Context7.
