@@ -6,6 +6,7 @@
 import type { PublicKeyCredentialCreationOptionsJSON, PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/browser"
 import type { AuthStatus, ConnectedAgent, PasskeySummary } from "../../worker/features/auth/schema"
 import type { CalendarEvent, CalendarResponse, EventInput, TagsInput } from "../../worker/features/calendar/schema"
+import type { DeviceSummary, LinkedDevice } from "../../worker/features/devices/schema"
 import type { ImageSummary } from "../../worker/features/files/schema"
 import type { InboxResponse } from "../../worker/features/gmail/schema"
 import type { HabitName, HabitsResponse } from "../../worker/features/habits/schema"
@@ -62,6 +63,13 @@ export const api = {
     agents: {
         list: () => call<{ agents: ConnectedAgent[] }>("GET", "/agents"),
         disconnect: (id: string) => call<{ revoked: true }>("DELETE", `/agents/${encodeURIComponent(id)}`),
+    },
+
+    /** Native apps (Android home screen widgets) that read Gale with a device token. */
+    devices: {
+        list: () => call<{ devices: DeviceSummary[] }>("GET", "/devices"),
+        link: (name: string) => call<LinkedDevice>("POST", "/devices", { name }),
+        unlink: (id: string) => call<{ unlinked: true }>("DELETE", `/devices/${encodeURIComponent(id)}`),
     },
 
     files: {

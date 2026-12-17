@@ -1,6 +1,7 @@
 import { Hono } from "hono"
 import { authApi, loadSession, requireSession } from "./features/auth/api"
 import { calendarApi } from "./features/calendar/api"
+import { devicesApi } from "./features/devices/api"
 import { filesApi } from "./features/files/api"
 import { gmailApi } from "./features/gmail/api"
 import { habitsApi } from "./features/habits/api"
@@ -35,6 +36,7 @@ export const api = new Hono<AppEnv>()
     .route("/notes", journalApi)
     .route("/layouts", layoutsApi)
     .route("/files", filesApi)
+    .route("/devices", devicesApi)
 
 export type Api = typeof api
 
@@ -57,10 +59,12 @@ export const app = new Hono<AppEnv>()
         if (!c.res.headers.has("Cache-Control")) c.header("Cache-Control", "no-store")
     })
     .use(loadSession)
-    // Signed out, only passkey sign-in works. Google's OAuth return also needs the session cookie,
+    // Signed out, only passkey sign-in (and a linked device's summary) works. Google's OAuth return also needs the session cookie,
     // which the browser sends because it is SameSite=Lax and the return is a top-level GET.
     .use("/api/v1/*", async (c, next) => {
         if (c.req.path.startsWith("/api/v1/auth/")) return next()
+        // Home screen widgets read this with a device token instead (features/devices/api.ts).
+        if (c.req.path === "/api/v1/devices/today") return next()
         return requireSession(c, next)
     })
     .use("/auth/google/*", async (c, next) => c.var.session ? next() : c.redirect("/"))
