@@ -475,3 +475,7 @@ input[type="search"] {
 .images li { display: flex; flex-direction: column; gap: 4px; font-size: 0.8em; }
 .images li img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; background: #eee; }
 .images li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.devices form input { font: inherit; padding: 4px 8px; flex: 1; min-width: 140px; }
+.device-link code { display: block; word-break: break-all; font-size: 0.75em; background: #f4f4f4; padding: 6px; border-radius: 4px; margin: 6px 0; }
+.device-link .button { font-size: 0.8em; padding: 5px 10px; border: 1px solid #888; border-radius: 4px; background: #f4f4f4; color: inherit; text-decoration: none; }

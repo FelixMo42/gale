@@ -31,5 +31,5 @@ export const DEFAULT_LAYOUTS: Record<Screen, Layout> = {
             { size: "sidebar", widgets: ["journal.backlinks"] },
         ],
     },
-    settings: { columns: [{ size: "main", widgets: ["auth.passkeys", "auth.agents", "files.images"] }] },
+    settings: { columns: [{ size: "main", widgets: ["auth.passkeys", "auth.agents", "devices.linked", "files.images"] }] },
 }

@@ -200,7 +200,7 @@ export function removePasskey(ctx: Ctx, id: string) {
 
 // ---- Helpers ----
 
-async function hashToken(token: string) {
+export async function hashToken(token: string) {
     return bytesToBase64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token))))
 }
 

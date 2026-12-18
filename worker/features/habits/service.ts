@@ -2,7 +2,7 @@ import { addDays, type Day } from "../../../shared/time"
 import { today, type Ctx } from "../../lib/context"
 import { TAPPABLE_HABITS, type HabitName, type HabitsResponse } from "./schema"
 
-const GROW_GOAL = 3
+export const GROW_GOAL = 3
 const completionKey = (day: Day) => `grow.completions.${day}`
 const habitKey = (name: HabitName, day: Day) => `habit.${name}.${day}`
 
