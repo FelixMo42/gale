@@ -14,6 +14,7 @@ import { localDay } from "./shell/time"
  *   / or /diary/today → today's diary
  *   /diary/YYYY-MM-DD → diary dashboard for that day (?m=YYYY-MM picks the month grid)
  *   /settings        → passkeys, connected agents, images, sign out
+ *   /events          → upcoming events from every event feed
  *   /?next=/authorize?… → back to an agent's connection request after sign-in
  *   /<anything>      → the note <anything>.md
  */
@@ -69,6 +70,8 @@ function Gale() {
         screen = <Redirect to={`/diary/${today}`} />
     } else if (diary && isDay(diary[1]!)) {
         screen = <Screen screen="diary" day={diary[1]!} month={month} />
+    } else if (url.pathname === "/events") {
+        screen = <Screen screen="events" day={today} />
     } else if (url.pathname === "/settings") {
         screen = <Screen screen="settings" day={today} />
     } else {
