@@ -75,8 +75,13 @@ function offsetMinutes(instant: Date, timeZone: string): number {
 
 /** The instant a day starts (local midnight) in `timeZone`. */
 export function startOfDayInZone(day: Day, timeZone: string): Date {
+    return instantInZone(day, 0, timeZone)
+}
+
+/** The instant of a wall-clock time (`seconds` after local midnight) on `day` in `timeZone`. */
+export function instantInZone(day: Day, seconds: number, timeZone: string): Date {
     const { y, m, d } = parts(day)
-    const guess = Date.UTC(y, m - 1, d)
+    const guess = Date.UTC(y, m - 1, d) + seconds * 1000
     let instant = guess - offsetMinutes(new Date(guess), timeZone) * 60000
     // Re-check once: the offset can differ on DST transition days.
     instant = guess - offsetMinutes(new Date(instant), timeZone) * 60000

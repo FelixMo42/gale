@@ -32,7 +32,7 @@ export function handleMcp(request: Request, ctx: Ctx, agent: Agent, features: Re
             {
                 instructions:
                     "Gale is Felix's personal dashboard and journal: Markdown notes (diary entries at diary/YYYY-MM-DD.md), " +
-                    `Google Tasks, Google Calendar, habits and images. Dates are in ${ctx.timeZone}; call get_today first when a ` +
+                    `Google Tasks, Google Calendar, habits, images and an events page that merges public event feeds. Dates are in ${ctx.timeZone}; call get_today first when a ` +
                     "request depends on the date. Note edits are versioned, so a mistaken write can be undone with restore_note_revision.",
             },
         )

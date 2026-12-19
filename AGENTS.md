@@ -61,7 +61,7 @@ android/                     native Android app for home screen widgets (Kotlin,
 ```
 
 Features: auth (passkeys), tasks, calendar, gmail, habits, journal (notes), files (images in R2), layouts,
-devices (read-only tokens for the Android widgets).
+devices (read-only tokens for the Android widgets), events (iCalendar feeds merged on the `/events` page).
 
 ## How things fit
 
@@ -92,7 +92,7 @@ devices (read-only tokens for the Android widgets).
   except the app icons. Upload at `/settings`, through `PUT /api/v1/files/images?name=`, or with the
   `upload_image` MCP tool, and refer to them by name (`/files/images/<name>`).
   Gale's own pictures are WebP, at most 1400 px on the long side; convert new ones the same way.
-- **UI is widgets.** A screen (`diary`, `note`, `settings`) is a server-stored layout of columns
+- **UI is widgets.** A screen (`diary`, `note`, `settings`, `events`) is a server-stored layout of columns
   of widget ids (`worker/features/layouts/service.ts` has the defaults). A widget gets
   `WidgetProps` (screen, day, month, notePath, size) and fetches its own data.
 
@@ -130,7 +130,7 @@ with statements separated by `--> statement-breakpoint`.
   `fetch` (unexpected Google calls fail the test) and a fixed clock. API tests need
   `await signIn(ctx)` for a session cookie; `worker/test/authenticator.ts` is a software passkey
   that produces real WebAuthn signatures.
-- **Reserved paths:** `/settings` and `/diary/*` are screens, so notes can't use them.
+- **Reserved paths:** `/settings`, `/events` and `/diary/*` are screens, so notes can't use them.
 - **Images** for event backgrounds and habits are served from R2 (`FILES`, bucket `gale-files`)
   at `/files/images/*`. Local dev and tests use a local bucket.
   Pass `withCtx(fn, { files: false })` to test the "R2 isn't turned on" path.

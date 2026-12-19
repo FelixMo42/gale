@@ -7,6 +7,7 @@ import type { PublicKeyCredentialCreationOptionsJSON, PublicKeyCredentialRequest
 import type { AuthStatus, ConnectedAgent, PasskeySummary } from "../../worker/features/auth/schema"
 import type { CalendarEvent, CalendarResponse, EventInput, TagsInput } from "../../worker/features/calendar/schema"
 import type { DeviceSummary, LinkedDevice } from "../../worker/features/devices/schema"
+import type { AddFeedInput, EventsResponse, FeedStatus, UpdateFeedInput } from "../../worker/features/events/schema"
 import type { ImageSummary } from "../../worker/features/files/schema"
 import type { InboxResponse } from "../../worker/features/gmail/schema"
 import type { HabitName, HabitsResponse } from "../../worker/features/habits/schema"
@@ -93,6 +94,16 @@ export const api = {
         create: (input: EventInput) => call<{ event: CalendarEvent }>("POST", "/calendar/events", input),
         update: (input: EventInput | TagsInput, timeoutMs?: number) => call<{ event: CalendarEvent }>("PATCH", "/calendar/events", input, timeoutMs),
         remove: (id: string, etag?: string) => call<{ deleted: true }>("DELETE", `/calendar/events/${encodeURIComponent(id)}${q({ etag })}`),
+    },
+
+    /** Event feeds (iCalendar subscriptions) merged on the events page. */
+    events: {
+        list: (params: { from?: string; days?: number; refresh?: boolean } = {}) =>
+            call<EventsResponse>("GET", `/events${q({ from: params.from, days: params.days, refresh: params.refresh ? "1" : undefined })}`, undefined, 60000),
+        feeds: () => call<{ feeds: FeedStatus[] }>("GET", "/events/feeds"),
+        addFeed: (input: AddFeedInput) => call<FeedStatus>("POST", "/events/feeds", input, 30000),
+        updateFeed: (id: string, input: UpdateFeedInput) => call<FeedStatus>("PATCH", `/events/feeds/${encodeURIComponent(id)}`, input, 30000),
+        removeFeed: (id: string) => call<{ removed: true }>("DELETE", `/events/feeds/${encodeURIComponent(id)}`),
     },
 
     gmail: { inbox: () => call<InboxResponse>("GET", "/gmail/inbox") },
