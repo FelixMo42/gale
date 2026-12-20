@@ -51,7 +51,16 @@ export type FeedEvent = {
     location?: string
     url?: string
     description?: string
+    /** Felix dismissed it: clients hide it unless asked to show dismissed events. */
+    dismissed?: true
 }
+
+/** Names an event to dismiss or restore: its title and start, as listed. Covers every feed that lists it. */
+export const DismissInput = z.object({
+    title: z.string().min(1).max(2000),
+    start: z.string().regex(/^\d{4}-\d{2}-\d{2}(T[\d:.]+Z)?$/, "Use the event's start as listed (an ISO instant or YYYY-MM-DD)."),
+})
+export type DismissInput = z.input<typeof DismissInput>
 
 export const EventsQuery = z.object({
     /** First day to show (YYYY-MM-DD); default today. */

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useMemo, useState, type FormEvent } from "react"
 import { addDays, daysBetween, type Day } from "../../../shared/time"
-import type { FeedEvent, FeedStatus } from "../../../worker/features/events/schema"
+import type { EventsResponse, FeedEvent, FeedStatus } from "../../../worker/features/events/schema"
 import { api } from "../../api/client"
 import { onLinkClick } from "../../shell/router"
 import { localDay, useNow } from "../../shell/time"
@@ -77,9 +77,9 @@ function FeedDots({ ids, feeds }: { ids: string[]; feeds: Map<string, FeedStatus
     </span>
 }
 
-function EventItem({ event, day, feeds }: { event: FeedEvent; day: Day; feeds: Map<string, FeedStatus> }) {
+function EventItem({ event, day, feeds, onDismiss }: { event: FeedEvent; day: Day; feeds: Map<string, FeedStatus>; onDismiss: (event: FeedEvent, dismiss: boolean) => void }) {
     const names = event.feeds.map(id => feeds.get(id)?.name).filter(Boolean).join(", ")
-    return <li className="feed-event">
+    return <li className={`feed-event${event.dismissed ? " feed-event-dismissed" : ""}`}>
         <FeedDots ids={event.feeds} feeds={feeds} />
         <div className="feed-event-body">
             <div className="feed-event-when">{when(event, day)}</div>
@@ -93,6 +93,10 @@ function EventItem({ event, day, feeds }: { event: FeedEvent; day: Day; feeds: M
                 <p>{event.description}</p>
             </details>}
         </div>
+        {event.dismissed
+            ? <button type="button" className="feed-event-restore" onClick={() => onDismiss(event, false)}>Restore</button>
+            : <button type="button" className="feed-event-dismiss" onClick={() => onDismiss(event, true)}
+                title="Dismiss: hide this event" aria-label={`Dismiss ${event.title}`}>×</button>}
     </li>
 }
 
@@ -112,11 +116,32 @@ function EventsList() {
         },
     })
 
+    const [showDismissed, setShowDismissed] = useState(false)
+    const [undo, setUndo] = useState<FeedEvent | null>(null)
+    const dismiss = useMutation({
+        mutationFn: async ({ event, dismissed }: { event: FeedEvent; dismissed: boolean }): Promise<unknown> =>
+            dismissed ? api.events.dismiss({ title: event.title, start: event.start }) : api.events.restore({ title: event.title, start: event.start }),
+        // Hide (or show) it at once; the next refetch confirms.
+        onMutate: ({ event, dismissed }) => {
+            client.setQueriesData<EventsResponse>({ queryKey: ["events"] }, current => current?.events ? {
+                ...current,
+                events: current.events.map(e => e.title === event.title && e.start === event.start
+                    ? (({ dismissed: _, ...rest }) => dismissed ? { ...rest, dismissed: true as const } : rest)(e)
+                    : e),
+            } : current)
+            setUndo(dismissed ? event : null)
+        },
+        onSettled: () => client.invalidateQueries({ queryKey: ["events"] }),
+    })
+    const onDismiss = (event: FeedEvent, dismissed: boolean) => dismiss.mutate({ event, dismissed })
+
     const feeds = useMemo(() => new Map((data?.feeds ?? []).map(feed => [feed.id, feed])), [data])
+    const dismissedCount = data?.events.filter(event => event.dismissed).length ?? 0
     const groups = useMemo(() => {
         const words = filter.toLowerCase().split(/\s+/).filter(Boolean)
         const shown = (data?.events ?? []).filter(event =>
-            event.feeds.some(id => !hidden.includes(id))
+            (showDismissed || !event.dismissed)
+            && event.feeds.some(id => !hidden.includes(id))
             && words.every(word => `${event.title} ${event.location ?? ""} ${event.description ?? ""}`.toLowerCase().includes(word)))
         const byDay = new Map<Day, FeedEvent[]>()
         for (const event of shown) {
@@ -124,7 +149,7 @@ function EventsList() {
             byDay.set(day, [...byDay.get(day) ?? [], event])
         }
         return [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b))
-    }, [data, hidden, filter, today])
+    }, [data, hidden, filter, today, showDismissed])
 
     if (!data) return <p className="pad grey">{error ? error.message : "Loading events…"}</p>
 
@@ -136,14 +161,23 @@ function EventsList() {
                 {refresh.isPending ? "Refreshing…" : "Refresh"}
             </button>
         </header>
-        {data.feeds.length > 1 && <div className="feed-toggles">
-            {data.feeds.map(feed => <label key={feed.id} className="feed-toggle">
+        {(data.feeds.length > 1 || dismissedCount > 0) && <div className="feed-toggles">
+            {data.feeds.length > 1 && data.feeds.map(feed => <label key={feed.id} className="feed-toggle">
                 <input type="checkbox" checked={!hidden.includes(feed.id)} onChange={() => toggle(feed.id)} />
                 <span className="feed-dot" style={{ background: feed.color }} />
                 {feed.name}
             </label>)}
+            {dismissedCount > 0 && <label className="feed-toggle feed-toggle-dismissed">
+                <input type="checkbox" checked={showDismissed} onChange={() => setShowDismissed(show => !show)} />
+                Show {dismissedCount} dismissed
+            </label>}
         </div>}
-        {refresh.error && <p className="error pad" role="alert">{refresh.error.message}</p>}
+        {undo && <div className="events-undo" role="status">
+            <span>Dismissed “{undo.title}”.</span>
+            <button type="button" onClick={() => onDismiss(undo, false)}>Undo</button>
+            <button type="button" onClick={() => setUndo(null)} aria-label="Close">×</button>
+        </div>}
+        {(refresh.error ?? dismiss.error) && <p className="error pad" role="alert">{(refresh.error ?? dismiss.error)!.message}</p>}
         <div className="events-scroll">
             {data.feeds.length === 0
                 ? <p className="pad grey">No event feeds yet. Add an iCalendar feed (from Luma, Meetup, Eventbrite, a venue or a team) to see its events here.</p>
@@ -151,7 +185,7 @@ function EventsList() {
                     ? <p className="pad grey">{filter || hidden.length ? "No events match." : `No events in the next ${data.days} days.`}</p>
                     : groups.map(([day, events]) => <div key={day} className="events-day">
                         <h2>{dayHeading(day, today)}</h2>
-                        <ul>{events.map(event => <EventItem key={event.id} event={event} day={day} feeds={feeds} />)}</ul>
+                        <ul>{events.map(event => <EventItem key={event.id} event={event} day={day} feeds={feeds} onDismiss={onDismiss} />)}</ul>
                     </div>)}
             {data.feeds.length > 0 && days < 366 && <div className="pad center">
                 <button type="button" disabled={isFetching} onClick={() => setDays(d => Math.min(366, d + STEP_DAYS * 2))}>
@@ -223,7 +257,7 @@ function Upcoming() {
     const [hidden] = useHiddenFeeds()
     if (!data) return null
     const feeds = new Map(data.feeds.map(feed => [feed.id, feed]))
-    const soon = data.events.filter(event => event.feeds.some(id => !hidden.includes(id)) && listDay(event, today) < addDays(today, 7)).slice(0, 8)
+    const soon = data.events.filter(event => !event.dismissed && event.feeds.some(id => !hidden.includes(id)) && listDay(event, today) < addDays(today, 7)).slice(0, 8)
     return <section className="task-list upcoming-events">
         <ul>
             {soon.length === 0 && <li><span className="grey">Nothing this week.</span></li>}

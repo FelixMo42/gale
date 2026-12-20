@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { app } from "../../app"
 import { setNow, signIn, withCtx, type FakeFetch } from "../../test/helpers"
-import { addFeed, getEvents, listFeeds, removeFeed, updateFeed } from "./service"
+import { addFeed, dismissEvent, getEvents, listFeeds, removeFeed, restoreEvent, updateFeed } from "./service"
 
 const calendar = (name: string, ...events: [uid: string, title: string, start: string][]) => [
     "BEGIN:VCALENDAR", "VERSION:2.0", `X-WR-CALNAME:${name}`,
@@ -93,6 +93,23 @@ describe("event feeds", () => {
             const bad = await app.request("https://gale.test/api/v1/events/feeds", { method: "POST", headers: json, body: JSON.stringify({ url: "nope" }) }, { ctx })
             expect(bad.status).toBe(400)
             expect((await app.request("https://gale.test/api/v1/events", {}, { ctx })).status).toBe(401)
+        }, { fake })
+    })
+
+    it("dismisses an event in every feed that lists it, and restores it", async () => {
+        const fake = feeds({
+            [LUMA]: calendar("Luma", ["1", "Party", "20261220T030000Z"], ["2", "Talk", "20261221T030000Z"]),
+            [MEETUP]: calendar("Meetup", ["x", "party", "20261220T030000Z"]),
+        })
+        await withCtx(async ctx => {
+            await addFeed(ctx, { url: LUMA })
+            await addFeed(ctx, { url: MEETUP })
+            dismissEvent(ctx, { title: "Party", start: "2026-12-20T03:00:00.000Z" })
+            expect((await getEvents(ctx)).events.map(e => e.title)).toEqual(["Talk"])
+            expect((await getEvents(ctx, { includeDismissed: true })).events.map(e => [e.title, e.dismissed])).toEqual([["Party", true], ["Talk", undefined]])
+            expect(() => dismissEvent(ctx, { title: "Party", start: "tomorrow" })).toThrow("start")
+            restoreEvent(ctx, { title: "Party", start: "2026-12-20T03:00:00.000Z" })
+            expect((await getEvents(ctx)).events.map(e => e.title)).toEqual(["Party", "Talk"])
         }, { fake })
     })
 })

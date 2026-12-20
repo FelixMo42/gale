@@ -2,9 +2,14 @@ import { z } from "zod"
 import { addDays, isDay, startOfDayInZone, type Day } from "../../../shared/time"
 import { AppError, today, type Ctx } from "../../lib/context"
 import { expand, parseIcs, type IcsEvent } from "./ics"
-import { AddFeedInput, FEED_COLORS, UpdateFeedInput, type EventsResponse, type Feed, type FeedEvent, type FeedStatus } from "./schema"
+import { AddFeedInput, DismissInput, FEED_COLORS, UpdateFeedInput, type EventsResponse, type Feed, type FeedEvent, type FeedStatus } from "./schema"
 
 const FEEDS = "events.feeds"
+/** Dismissed events, by `sameEvent` key, with when they start (to forget them once long past). */
+const DISMISSED = "events.dismissed"
+type Dismissed = Record<string, { title: string; start: string; dismissedAt: number }>
+/** Dismissals are forgotten this long after the event started. */
+const KEEP_DISMISSED_MS = 30 * 24 * 60 * 60 * 1000
 const cacheKey = (id: string) => `events.feed.${id}`
 
 /** A feed's last good copy, and the error from the latest try if it failed. */
@@ -141,12 +146,32 @@ export function removeFeed(ctx: Ctx, id: string) {
 const sameEvent = (event: Pick<FeedEvent, "title" | "start">) =>
     `${event.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()}\n${event.start}`
 
+/** Hides an event from the events page, whichever feeds list it. Dismissing twice is fine. */
+export function dismissEvent(ctx: Ctx, input: DismissInput) {
+    const { title, start } = parse(DismissInput, input)
+    const now = ctx.now().getTime()
+    const startMs = (s: string) => s.length === 10 ? startOfDayInZone(s, ctx.timeZone).getTime() : Date.parse(s)
+    const kept = Object.entries(ctx.kv.get<Dismissed>(DISMISSED) ?? {}).filter(([, d]) => now - startMs(d.start) < KEEP_DISMISSED_MS)
+    ctx.kv.set<Dismissed>(DISMISSED, { ...Object.fromEntries(kept), [sameEvent({ title, start })]: { title, start, dismissedAt: now } })
+    return { dismissed: true as const }
+}
+
+/** Shows a dismissed event again. */
+export function restoreEvent(ctx: Ctx, input: DismissInput) {
+    const { title, start } = parse(DismissInput, input)
+    const dismissed = ctx.kv.get<Dismissed>(DISMISSED) ?? {}
+    delete dismissed[sameEvent({ title, start })]
+    ctx.kv.set(DISMISSED, dismissed)
+    return { restored: true as const }
+}
+
 /**
  * Upcoming events from every feed, in order, for `days` days from `from`.
  * Stale feeds are fetched first; one that fails shows its last copy.
  * The same event listed by two feeds (same title and start) appears once.
+ * Dismissed events are left out, or marked with `includeDismissed`.
  */
-export async function getEvents(ctx: Ctx, options: { from?: string; days?: number; refresh?: boolean; feed?: string } = {}): Promise<EventsResponse> {
+export async function getEvents(ctx: Ctx, options: { from?: string; days?: number; refresh?: boolean; feed?: string; includeDismissed?: boolean } = {}): Promise<EventsResponse> {
     if (options.from !== undefined && !isDay(options.from)) throw new AppError("Use a date like 2026-12-19.", 400)
     const from: Day = options.from ?? today(ctx)
     const days = Math.min(366, Math.max(1, Math.round(options.days ?? 60)))
@@ -182,6 +207,12 @@ export async function getEvents(ctx: Ctx, options: { from?: string; days?: numbe
                 existing.description ??= item.description
             }
         }
+    }
+    const dismissed = ctx.kv.get<Dismissed>(DISMISSED) ?? {}
+    for (const [key, event] of merged) {
+        if (!dismissed[key]) continue
+        if (options.includeDismissed) event.dismissed = true
+        else merged.delete(key)
     }
     const instant = (event: FeedEvent) => event.allDay ? startOfDayInZone(event.start, ctx.timeZone).getTime() : Date.parse(event.start)
     const events = [...merged.values()].sort((a, b) => instant(a) - instant(b) || Number(b.allDay) - Number(a.allDay) || a.title.localeCompare(b.title))

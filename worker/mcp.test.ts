@@ -37,7 +37,7 @@ describe("MCP server", () => {
             "get_today", "search_notes", "read_note", "write_note", "append_to_note", "restore_note_revision",
             "list_tasks", "create_task", "list_events", "create_event", "get_habits", "record_habit",
             "read_inbox", "list_images", "upload_image", "delete_image",
-            "list_feed_events", "list_event_feeds", "add_event_feed", "update_event_feed", "remove_event_feed",
+            "list_feed_events", "list_event_feeds", "add_event_feed", "update_event_feed", "remove_event_feed", "dismiss_feed_event", "restore_feed_event",
         ]))
     }))
 
@@ -79,6 +79,9 @@ describe("MCP server", () => {
         expect(feed.json()).toMatchObject({ name: "Shows", url: "https://example.com/events.ics", count: 1 })
         const events = (await call(ctx, "list_feed_events", { days: 14 })).json()
         expect(events.events).toMatchObject([{ title: "Gig", start: "2026-12-20T04:00:00.000Z" }])
+        await call(ctx, "dismiss_feed_event", { title: "Gig", start: "2026-12-20T04:00:00.000Z" })
+        expect((await call(ctx, "list_feed_events", { days: 14 })).json().events).toEqual([])
+        expect((await call(ctx, "list_feed_events", { days: 14, include_dismissed: true })).json().events).toMatchObject([{ title: "Gig", dismissed: true }])
         expect((await call(ctx, "add_event_feed", { url: "not a url" })).isError).toBe(true)
         expect((await call(ctx, "remove_event_feed", { id: "nope" })).isError).toBe(true)
     }, {
