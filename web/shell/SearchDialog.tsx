@@ -12,7 +12,13 @@ function fuzzy(query: string, target: string) {
     return qi === query.length
 }
 
-/** Cmd+P: jump to a note by name, or find text inside notes. */
+/** Gale's own pages, listed before notes. Their paths are reserved, so no note can take them. */
+const PAGES = [
+    { href: "/events", label: "events", snippet: "upcoming events from every feed" },
+    { href: "/settings", label: "settings", snippet: "passkeys, agents, phone widgets, images" },
+]
+
+/** Cmd+P: jump to a page or a note by name, or find text inside notes. */
 export function SearchDialog({ onClose }: { onClose(): void }) {
     const dialog = useRef<HTMLDialogElement>(null)
     const [q, setQ] = useState("")
@@ -22,6 +28,7 @@ export function SearchDialog({ onClose }: { onClose(): void }) {
 
     const names = notes.data?.notes.map(note => note.path.replace(/\.md$/, "")) ?? []
     const results = [
+        ...PAGES.filter(page => fuzzy(q, page.label)),
         ...names.filter(name => fuzzy(q, name)).map(name => ({ href: `/${name}`, label: name, snippet: "" })),
         ...(fullText.data?.hits ?? []).map(hit => ({ href: noteUrl(hit.path), label: hit.path.replace(/\.md$/, ""), snippet: hit.snippet })),
     ].filter((result, index, all) => all.findIndex(other => other.href === result.href) === index).slice(0, 50)
@@ -38,14 +45,14 @@ export function SearchDialog({ onClose }: { onClose(): void }) {
             if (e.key === "ArrowDown") { e.preventDefault(); move(1) }
             else if (e.key === "ArrowUp") { e.preventDefault(); move(-1) }
         }}>
-        <input autoFocus value={q} placeholder="Go to a note, or search inside notes"
+        <input autoFocus value={q} placeholder="Go to a page or note, or search inside notes"
             onChange={e => setQ(e.target.value)}
             onKeyDown={e => { if (e.key === "Enter" && results[0]) open(results[0].href) }} />
         <div id="results">
             {results.map(result => <a key={result.href} href={result.href} onClick={e => { e.preventDefault(); open(result.href) }}>
                 {result.label}{result.snippet && <small className="grey"> — {result.snippet}</small>}
             </a>)}
-            {q && !names.includes(q) && !q.includes(".") && <a className="create" href={`/${q}`} onClick={e => { e.preventDefault(); open(`/${q}`) }}>
+            {q && !names.includes(q) && !q.includes(".") && !PAGES.some(page => page.label === q.toLowerCase()) && <a className="create" href={`/${q}`} onClick={e => { e.preventDefault(); open(`/${q}`) }}>
                 Create “{q}”
             </a>}
         </div>
