@@ -2,6 +2,7 @@ import { Hono } from "hono"
 import { authApi, loadSession, requireSession } from "./features/auth/api"
 import { calendarApi } from "./features/calendar/api"
 import { devicesApi } from "./features/devices/api"
+import { eventsApi } from "./features/events/api"
 import { filesApi } from "./features/files/api"
 import { gmailApi } from "./features/gmail/api"
 import { habitsApi } from "./features/habits/api"
@@ -37,6 +38,7 @@ export const api = new Hono<AppEnv>()
     .route("/layouts", layoutsApi)
     .route("/files", filesApi)
     .route("/devices", devicesApi)
+    .route("/events", eventsApi)
 
 export type Api = typeof api
 

@@ -1,5 +1,6 @@
 import { dayInZone } from "../shared/time"
 import { calendarTools } from "./features/calendar/tools"
+import { eventsTools } from "./features/events/tools"
 import { filesTools } from "./features/files/tools"
 import { gmailTools } from "./features/gmail/tools"
 import { habitsTools } from "./features/habits/tools"
@@ -24,6 +25,6 @@ const generalTools: RegisterTools = (server, ctx, agent) => {
     }))
 }
 
-const FEATURES = [generalTools, journalTools, tasksTools, calendarTools, habitsTools, gmailTools, filesTools]
+const FEATURES = [generalTools, journalTools, tasksTools, calendarTools, habitsTools, gmailTools, filesTools, eventsTools]
 
 export const serveMcp = (request: Request, ctx: Ctx, agent: Agent) => handleMcp(request, ctx, agent, FEATURES)

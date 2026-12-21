@@ -18,7 +18,7 @@ const queryClient = new QueryClient({
  * tasks, calendar, inbox and habits at once and then refreshes them from the
  * Worker. Notes are left out: the editor must never start from an old copy.
  */
-const PERSISTED = new Set(["auth", "layout", "tasks", "calendar", "gmail", "habits"])
+const PERSISTED = new Set(["auth", "layout", "tasks", "calendar", "gmail", "habits", "events"])
 const persister = createAsyncStoragePersister({ storage: window.localStorage, key: "gale.queries" })
 
 createRoot(document.getElementById("root")!).render(
