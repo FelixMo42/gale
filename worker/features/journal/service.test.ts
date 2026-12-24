@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { setNow, withCtx } from "../../test/helpers"
-import { appendToNote, backlinks, listNotes, listRevisions, mergeNote, missingNotes, noteGraph, readNote, readRevision, restoreRevision, searchNotes, writeNote } from "./service"
+import { appendToNote, backlinks, listNotes, listRevisions, mergeNote, missingNotes, moveNote, noteGraph, readNote, readRevision, restoreRevision, searchNotes, writeNote } from "./service"
 
 describe("journal", () => {
     it("starts missing diary notes from a dated template", async () => {
@@ -145,6 +145,52 @@ describe("journal", () => {
             ])
             expect(noteGraph(ctx, "notes/b.md", 2).nodes.map(n => n.path)).toEqual(["notes/b.md", "notes/a.md"])
             expect(noteGraph(ctx, "notes/alone.md")).toEqual({ nodes: [{ path: "notes/alone.md", name: "alone", exists: false }], links: [] })
+        })
+    })
+
+    it("moves a note with its history and search entry", async () => {
+        await withCtx(ctx => {
+            writeNote(ctx, "ideas.md", "v1")
+            const { updated_at } = writeNote(ctx, "ideas.md", "pumpkins")
+            setNow(ctx, "2026-12-14T21:00:00Z")
+            expect(moveNote(ctx, "ideas.md", "notes/ideas.md").note).toEqual({ path: "notes/ideas.md", content: "pumpkins", updated_at, exists: true })
+            expect(listNotes(ctx).map(n => n.path)).toEqual(["notes/ideas.md"])
+            expect(listRevisions(ctx, "notes/ideas.md")).toHaveLength(1)
+            expect(searchNotes(ctx, "pumpkins").map(hit => hit.path)).toEqual(["notes/ideas.md"])
+        })
+    })
+
+    it("only moves onto a note with the same text", async () => {
+        await withCtx(ctx => {
+            writeNote(ctx, "a.md", "same")
+            writeNote(ctx, "notes/a.md", "different")
+            expect(() => moveNote(ctx, "a.md", "notes/a.md")).toThrow("already a different note")
+            expect(() => moveNote(ctx, "a.md", "a.md")).toThrow("already there")
+            expect(() => moveNote(ctx, "gone.md", "b.md")).toThrow("doesn't exist")
+            expect(readNote(ctx, "a.md").content).toBe("same")
+            writeNote(ctx, "notes/a.md", "same")
+            moveNote(ctx, "a.md", "notes/a.md")
+            expect(listNotes(ctx).map(n => n.path)).toEqual(["notes/a.md"])
+        })
+    })
+
+    it("rewrites only the links a move would break", async () => {
+        await withCtx(ctx => {
+            writeNote(ctx, "a.md", "[[plan]] [[unwritten]]")
+            writeNote(ctx, "x/plan.md", "")
+            writeNote(ctx, "notes/plan.md", "")
+            writeNote(ctx, "b.md", "[[A]]")
+            writeNote(ctx, "notes/b.md", "[[a]]")
+            writeNote(ctx, "life/c.md", "[[a]] [[life/a]]")
+            writeNote(ctx, "life/a.md", "")
+            writeNote(ctx, "d.md", "[[life/a]]")
+            expect(moveNote(ctx, "a.md", "notes/a.md").links_updated_in).toEqual(["b.md", "notes/a.md"])
+            // [[a]] in b.md would now mean life/a, and [[plan]] in the moved note would mean notes/plan.
+            expect(readNote(ctx, "b.md").content).toBe("[[notes/a]]")
+            expect(backlinks(ctx, "notes/a.md").map(n => n.path)).toEqual(["b.md", "notes/b.md"])
+            expect(readNote(ctx, "notes/a.md").content).toBe("[[x/plan]] [[unwritten]]")
+            expect(moveNote(ctx, "life/a.md", "life/z.md").links_updated_in).toEqual(["d.md", "life/c.md"])
+            expect(readNote(ctx, "life/c.md").content).toBe("[[life/z]] [[life/z]]")
         })
     })
 })
