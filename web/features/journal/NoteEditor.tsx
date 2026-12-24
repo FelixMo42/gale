@@ -6,7 +6,7 @@ import { api } from "../../api/client"
 import { openLink } from "../../shell/router"
 import type { WidgetProps } from "../../shell/widget"
 import { createNote } from "./create"
-import { createNoteEditor, insertTimestampHeading, showText } from "./editor"
+import { createNoteEditor, editorMemory, insertTimestampHeading, showText, undoWithoutFocus } from "./editor"
 import { noteUrl } from "./paths"
 import { NoteSync } from "./sync"
 
@@ -14,6 +14,16 @@ import { NoteSync } from "./sync"
 const REFRESH_MS = 20_000
 /** Browsers refuse larger requests from a page that is closing. */
 const MAX_EXIT_BYTES = 60_000
+
+/** Undo histories of the notes opened last, by path, so following a link and coming back doesn't lose them. */
+const memories = new Map<string, unknown>()
+const MAX_MEMORIES = 20
+
+function remember(path: string, view: EditorView) {
+    memories.delete(path)
+    memories.set(path, editorMemory(view))
+    if (memories.size > MAX_MEMORIES) memories.delete(memories.keys().next().value!)
+}
 
 /** Editable Markdown note. Saves shortly after you stop typing, and when you leave. */
 export function NoteEditor({ notePath }: WidgetProps) {
@@ -72,6 +82,7 @@ export function NoteEditor({ notePath }: WidgetProps) {
         view = createNoteEditor({
             parent: element.current,
             text: note.data.content,
+            memory: memories.get(path),
             onEdit: () => sync.edited(),
             openLink,
             resolveNote,
@@ -90,8 +101,10 @@ export function NoteEditor({ notePath }: WidgetProps) {
         const onFocus = () => void sync.refresh()
         const onOnline = () => void sync.save()
         const onTimestamp = () => insertTimestampHeading(view)
+        const onKeyDown = (event: KeyboardEvent) => undoWithoutFocus(view, event)
         const timer = setInterval(() => { if (document.visibilityState === "visible") void sync.refresh() }, REFRESH_MS)
         document.addEventListener("visibilitychange", onVisibility)
+        document.addEventListener("keydown", onKeyDown)
         window.addEventListener("pagehide", onExit)
         window.addEventListener("focus", onFocus)
         window.addEventListener("online", onOnline)
@@ -99,11 +112,13 @@ export function NoteEditor({ notePath }: WidgetProps) {
         return () => {
             clearInterval(timer)
             document.removeEventListener("visibilitychange", onVisibility)
+            document.removeEventListener("keydown", onKeyDown)
             window.removeEventListener("pagehide", onExit)
             window.removeEventListener("focus", onFocus)
             window.removeEventListener("online", onOnline)
             window.removeEventListener("gale:timestamp", onTimestamp)
             sync.close()
+            remember(path, view)
             editor.current = null
             view.destroy()
         }
