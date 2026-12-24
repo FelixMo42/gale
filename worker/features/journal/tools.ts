@@ -1,7 +1,7 @@
 import { z } from "zod"
 import { run, type RegisterTools } from "../../lib/mcp"
 import { NotePath } from "./schema"
-import { appendToNote, backlinks, listNotes, listRevisions, readNote, readRevision, restoreRevision, searchNotes, writeNote } from "./service"
+import { appendToNote, backlinks, listNotes, listRevisions, moveNote, readNote, readRevision, restoreRevision, searchNotes, writeNote } from "./service"
 
 export const journalTools: RegisterTools = (server, ctx) => {
     server.registerTool("search_notes", {
@@ -32,6 +32,12 @@ export const journalTools: RegisterTools = (server, ctx) => {
         description: "Add text to the end of a note (creating it if needed), on a new line.",
         inputSchema: z.object({ path: NotePath, text: z.string().min(1).max(200_000) }),
     }, ({ path, text }) => run(() => appendToNote(ctx, path, text, "agent")))
+
+    server.registerTool("move_note", {
+        description: "Move or rename a note, keeping its history. [[Wiki links]] that would break are updated, and the notes they are in are listed in links_updated_in. Fails if a different note is already at the new path; if that note has the same text, only the old copy is removed.",
+        inputSchema: z.object({ from: NotePath.describe("Where the note is now, e.g. \"ideas.md\""), to: NotePath.describe("Its new path, e.g. \"notes/ideas.md\"") }),
+        annotations: { destructiveHint: true },
+    }, ({ from, to }) => run(() => moveNote(ctx, from, to, "agent")))
 
     server.registerTool("note_backlinks", {
         description: "Notes that link to this note with [[wiki links]].",

@@ -6,8 +6,14 @@
 /** Notes in this folder get the note map and link lists beside them. */
 export const NOTES_FOLDER = "notes/"
 
+const LINK = /\[\[([^\]\n]+)\]\]/g
+
 /** The names inside every [[wiki link]] in a note, as written. */
-export const linkNames = (content: string) => [...content.matchAll(/\[\[([^\]\n]+)\]\]/g)].map(match => match[1]!)
+export const linkNames = (content: string) => [...content.matchAll(LINK)].map(match => match[1]!)
+
+/** Rewrites the name inside every [[wiki link]] in a note. */
+export const replaceLinkNames = (content: string, replace: (name: string) => string) =>
+    content.replace(LINK, (_, name: string) => `[[${replace(name)}]]`)
 
 const normalize = (name: string) => name.trim().replaceAll(" ", "_").toLowerCase()
 const lastPart = (name: string) => name.slice(name.lastIndexOf("/") + 1)

@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, gte, like, lt } from "drizzle-orm"
-import { linkNames, linkResolver } from "../../../shared/links"
+import { linkNames, linkResolver, replaceLinkNames } from "../../../shared/links"
 import { mergeText, normalizeNewlines } from "../../../shared/merge"
 import { dayTitle, isDay } from "../../../shared/time"
 import { PREFIX_END } from "../../db"
@@ -92,6 +92,47 @@ export function deleteNote(ctx: Ctx, path: string, source: NoteSource = "web") {
     if (!current.exists) throw new AppError("That note doesn't exist.", 404)
     keepRevision(ctx, path, current.content, source)
     ctx.db.delete(notes).where(eq(notes.path, path)).run()
+}
+
+/**
+ * Moves or renames a note, with its history. Links that would stop reaching the note they
+ * mean are rewritten to its full path; the paths of those notes are returned.
+ * A note already at `to` is only accepted if it has the same text, as when it was copied there.
+ */
+export function moveNote(ctx: Ctx, from: string, to: string, source: NoteSource = "web"): { note: Note; links_updated_in: string[] } {
+    checkPath(to)
+    const current = readNote(ctx, from)
+    if (!current.exists) throw new AppError("That note doesn't exist.", 404)
+    if (from === to) throw new AppError("The note is already there.", 400)
+    const target = readNote(ctx, to)
+    if (target.exists && target.content !== current.content) throw new AppError(`There is already a different note at ${to}.`, 409)
+
+    const allPaths = () => listNotes(ctx).map(note => note.path)
+    const before = linkResolver(allPaths())
+    if (target.exists) ctx.db.delete(notes).where(eq(notes.path, from)).run()
+    else ctx.db.update(notes).set({ path: to }).where(eq(notes.path, from)).run()
+    ctx.db.update(noteRevisions).set({ path: to }).where(eq(noteRevisions.path, from)).run()
+    const after = linkResolver(allPaths())
+
+    const updated: string[] = []
+    const linking = ctx.db.select({ path: notes.path, content: notes.content }).from(notes)
+        .where(like(notes.content, "%[[%")).orderBy(asc(notes.path)).all()
+    for (const row of linking) {
+        // The moved note's own links were written in its old folder.
+        const oldPath = row.path === to && !target.exists ? from : row.path
+        const content = replaceLinkNames(row.content, name => {
+            const old = before(name, oldPath)
+            const meant = old.path === from ? to : old.path
+            if (!old.exists || after(name, row.path).path === meant) return name
+            const fullPath = meant.replace(/\.md$/, "")
+            // A top-level note can't be linked from a folder that has a note with the same name.
+            return after(fullPath, row.path).path === meant ? fullPath : name
+        })
+        if (content === row.content) continue
+        writeNote(ctx, row.path, content, source)
+        updated.push(row.path)
+    }
+    return { note: readNote(ctx, to), links_updated_in: updated }
 }
 
 export function listRevisions(ctx: Ctx, path: string): Revision[] {

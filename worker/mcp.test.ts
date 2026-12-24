@@ -34,7 +34,7 @@ describe("MCP server", () => {
     it("lists every feature's tools", () => withCtx(async ctx => {
         const { tools } = await mcp(ctx, "tools/list") as { tools: { name: string }[] }
         expect(tools.map(t => t.name)).toEqual(expect.arrayContaining([
-            "get_today", "search_notes", "read_note", "write_note", "append_to_note", "restore_note_revision",
+            "get_today", "search_notes", "read_note", "write_note", "append_to_note", "move_note", "restore_note_revision",
             "list_tasks", "create_task", "list_events", "create_event", "get_habits", "record_habit",
             "read_inbox", "list_images", "upload_image", "delete_image",
             "list_feed_events", "list_event_feeds", "add_event_feed", "update_event_feed", "remove_event_feed", "dismiss_feed_event", "restore_feed_event",
@@ -54,6 +54,14 @@ describe("MCP server", () => {
         expect((await call(ctx, "search_notes", { query: "pumpkins" })).text).toContain("ideas.md")
         const history = (await call(ctx, "note_history", { path: "ideas.md" })).json() as { id: number; source: string }[]
         expect(history.map(r => r.source)).toContain("agent")
+    }))
+
+    it("moves a note into a folder", () => withCtx(async ctx => {
+        await call(ctx, "write_note", { path: "ideas.md", content: "# Ideas" })
+        const moved = await call(ctx, "move_note", { from: "ideas.md", to: "notes/ideas.md" })
+        expect(moved.json()).toMatchObject({ note: { path: "notes/ideas.md", content: "# Ideas" }, links_updated_in: [] })
+        expect((await call(ctx, "read_note", { path: "ideas.md" })).json().exists).toBe(false)
+        expect((await call(ctx, "move_note", { from: "ideas.md", to: "notes/ideas.md" })).isError).toBe(true)
     }))
 
     it("returns readable errors and states the agent can act on", () => withCtx(async ctx => {
