@@ -99,7 +99,10 @@ devices (read-only tokens for the Android widgets), events (iCalendar feeds merg
   The web app sends the text its edit started from (`base_content`), and the Worker merges it with edits made
   meanwhile (`shared/merge.ts`), so an agent and Felix can edit one note at once. To add syntax, extend
   `markdown.ts` and its test; never change the document text just to display it.
-- **UI is widgets.** A screen (`diary`, `note`, `settings`, `events`) is a server-stored layout of columns
+- **`[[Wiki links]]` have one rule, in `shared/links.ts`:** the note in the same folder, then that full path,
+  then that name in any folder; a link to a missing note creates it in the same folder. The editor, backlinks,
+  the note map and the "Not written yet" list all use `linkResolver()`, so change the rule only there.
+- **UI is widgets.** A screen (`diary`, `note`, `notes` for notes under `notes/`, `settings`, `events`) is a server-stored layout of columns
   of widget ids (`worker/features/layouts/service.ts` has the defaults). A widget gets
   `WidgetProps` (screen, day, month, notePath, size) and fetches its own data.
 

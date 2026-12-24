@@ -17,6 +17,14 @@ export type Note = {
 }
 
 export type NoteSummary = { path: string; updated_at: number }
+/** A note that is linked to but not written yet. `path` is where it would be created. */
+export type MissingNote = { path: string; name: string; linked_from: string[] }
+/** Notes connected to one note through links, in either direction, however many steps away. */
+export type NoteGraph = {
+    nodes: { path: string; name: string; exists: boolean }[]
+    /** Pairs of node paths. Two notes that link to each other have one entry per direction. */
+    links: { from: string; to: string }[]
+}
 export type SearchHit = { path: string; snippet: string }
 export type Revision = { id: number; path: string; saved_at: number; source: string; length: number }
 

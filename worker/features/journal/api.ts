@@ -3,7 +3,7 @@ import { z } from "zod"
 import { validate, type AppEnv } from "../../lib/hono"
 import { AppendNote, WriteNote } from "./schema"
 import {
-    appendToNote, backlinks, checkPath, deleteNote, listNotes, listRevisions, mergeNote, readNote, readRevision,
+    appendToNote, backlinks, checkPath, deleteNote, listNotes, listRevisions, mergeNote, missingNotes, noteGraph, readNote, readRevision,
     restoreRevision, searchNotes, writeNote,
 } from "./service"
 
@@ -33,6 +33,10 @@ export const journalApi = new Hono<AppEnv>()
     })
     .get("/backlinks", validate("query", PathQuery), c =>
         c.json({ notes: backlinks(c.env.ctx, checkPath(c.req.valid("query").path)) }))
+    .get("/missing", validate("query", z.object({ prefix: z.string().optional() })), c =>
+        c.json({ notes: missingNotes(c.env.ctx, c.req.valid("query").prefix) }))
+    .get("/graph", validate("query", PathQuery), c =>
+        c.json(noteGraph(c.env.ctx, checkPath(c.req.valid("query").path))))
     .get("/revisions", validate("query", PathQuery), c =>
         c.json({ revisions: listRevisions(c.env.ctx, c.req.valid("query").path) }))
     .get("/revisions/:id", validate("query", PathQuery), c =>

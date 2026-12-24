@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { setNow, withCtx } from "../../test/helpers"
-import { appendToNote, backlinks, listNotes, listRevisions, mergeNote, readNote, readRevision, restoreRevision, searchNotes, writeNote } from "./service"
+import { appendToNote, backlinks, listNotes, listRevisions, mergeNote, missingNotes, noteGraph, readNote, readRevision, restoreRevision, searchNotes, writeNote } from "./service"
 
 describe("journal", () => {
     it("starts missing diary notes from a dated template", async () => {
@@ -88,6 +88,55 @@ describe("journal", () => {
         await withCtx(ctx => {
             writeNote(ctx, "a.md", "one\r\ntwo", "import")
             expect(mergeNote(ctx, "a.md", "one\ntwo!", "one\ntwo").content).toBe("one\ntwo!")
+        })
+    })
+
+    it("sends a link to the note in the same folder first, then to one in any folder", async () => {
+        await withCtx(ctx => {
+            writeNote(ctx, "backlog/democracy.md", "Links")
+            writeNote(ctx, "notes/democracy.md", "# Democracy")
+            writeNote(ctx, "notes/voting.md", "[[Democracy]] and [[Tall]]")
+            writeNote(ctx, "backlog/tall.md", "[[democracy]]")
+            expect(backlinks(ctx, "notes/democracy.md").map(n => n.path)).toEqual(["notes/voting.md"])
+            expect(backlinks(ctx, "backlog/democracy.md").map(n => n.path)).toEqual(["backlog/tall.md"])
+            expect(backlinks(ctx, "backlog/tall.md").map(n => n.path)).toEqual(["notes/voting.md"])
+        })
+    })
+
+    it("lists links to notes that aren't written yet, until they are", async () => {
+        await withCtx(ctx => {
+            writeNote(ctx, "notes/democracy.md", "[[Fair: what is it?]] [[notes/quotes]] [[../bad]] [[democracy]]")
+            writeNote(ctx, "notes/voting.md", "[[fair: what is it?]]")
+            writeNote(ctx, "backlog/idle.md", "[[Someday]]")
+            const fair = { path: "notes/fair:_what_is_it?.md", name: "Fair: what is it?", linked_from: ["notes/democracy.md", "notes/voting.md"] }
+            expect(missingNotes(ctx, "notes/")).toEqual([fair, { path: "notes/quotes.md", name: "notes/quotes", linked_from: ["notes/democracy.md"] }])
+            expect(missingNotes(ctx).map(n => n.path)).toContain("backlog/someday.md")
+            expect(backlinks(ctx, fair.path).map(n => n.path)).toEqual(fair.linked_from)
+            writeNote(ctx, "notes/quotes.md", "")
+            expect(missingNotes(ctx, "notes/")).toEqual([fair])
+        })
+    })
+
+    it("maps every note connected to one, in either direction", async () => {
+        await withCtx(ctx => {
+            writeNote(ctx, "notes/a.md", "[[b]] [[b]]")
+            writeNote(ctx, "notes/b.md", "[[New idea]]")
+            writeNote(ctx, "notes/c.md", "[[a]]")
+            writeNote(ctx, "notes/island.md", "[[elsewhere]]")
+            const graph = noteGraph(ctx, "notes/b.md")
+            expect(graph.nodes).toEqual([
+                { path: "notes/b.md", name: "b", exists: true },
+                { path: "notes/a.md", name: "a", exists: true },
+                { path: "notes/new_idea.md", name: "New idea", exists: false },
+                { path: "notes/c.md", name: "c", exists: true },
+            ])
+            expect(graph.links).toEqual([
+                { from: "notes/a.md", to: "notes/b.md" },
+                { from: "notes/b.md", to: "notes/new_idea.md" },
+                { from: "notes/c.md", to: "notes/a.md" },
+            ])
+            expect(noteGraph(ctx, "notes/b.md", 2).nodes.map(n => n.path)).toEqual(["notes/b.md", "notes/a.md"])
+            expect(noteGraph(ctx, "notes/alone.md")).toEqual({ nodes: [{ path: "notes/alone.md", name: "alone", exists: false }], links: [] })
         })
     })
 })

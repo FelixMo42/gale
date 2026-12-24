@@ -11,7 +11,7 @@ import type { AddFeedInput, DismissInput, EventsResponse, FeedStatus, UpdateFeed
 import type { ImageSummary } from "../../worker/features/files/schema"
 import type { InboxResponse } from "../../worker/features/gmail/schema"
 import type { HabitName, HabitsResponse } from "../../worker/features/habits/schema"
-import type { Note, NoteSummary, Revision, SearchHit } from "../../worker/features/journal/schema"
+import type { MissingNote, Note, NoteGraph, NoteSummary, Revision, SearchHit } from "../../worker/features/journal/schema"
 import type { Layout, Screen } from "../../worker/features/layouts/schema"
 import type { GoogleTask, OrderedTask, TaskRef, TasksResponse } from "../../worker/features/tasks/schema"
 
@@ -126,6 +126,8 @@ export const api = {
         write: (path: string, content: string, base: string) =>
             call<Note>("PUT", `/notes/note${q({ path })}`, { content, base_content: base, source: "web" }),
         backlinks: (path: string) => call<{ notes: NoteSummary[] }>("GET", `/notes/backlinks${q({ path })}`),
+        missing: (prefix?: string) => call<{ notes: MissingNote[] }>("GET", `/notes/missing${q({ prefix })}`),
+        graph: (path: string) => call<NoteGraph>("GET", `/notes/graph${q({ path })}`),
         revisions: (path: string) => call<{ revisions: Revision[] }>("GET", `/notes/revisions${q({ path })}`),
         restore: (path: string, id: number) => call<Note>("POST", `/notes/revisions/${id}/restore${q({ path })}`),
     },
