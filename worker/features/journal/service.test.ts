@@ -103,6 +103,14 @@ describe("journal", () => {
         })
     })
 
+    it("titles backlinks with the note's heading, or its file name", async () => {
+        await withCtx(ctx => {
+            writeNote(ctx, "notes/a_plan.md", "intro\n# The Plan \n## Part\n[[target]]")
+            writeNote(ctx, "notes/loose_ideas.md", "## Part\n[[target]]")
+            expect(backlinks(ctx, "notes/target.md").map(n => n.title)).toEqual(["The Plan", "loose ideas"])
+        })
+    })
+
     it("lists links to notes that aren't written yet, until they are", async () => {
         await withCtx(ctx => {
             writeNote(ctx, "notes/democracy.md", "[[Fair: what is it?]] [[notes/quotes]] [[../bad]] [[democracy]]")

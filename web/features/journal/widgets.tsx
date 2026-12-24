@@ -17,7 +17,8 @@ function Backlinks({ notePath }: WidgetProps) {
     return <div className="note-links flex col">
         <label className="center">Linked References</label>
         {data?.notes.length === 0 && <p className="pad grey">No notes link here yet.</p>}
-        {data?.notes.map(note => <a key={note.path} className="pad bb" href={noteUrl(note.path)} onClick={onLinkClick}>{note.path.replace(/\.md$/, "")}</a>)}
+        {data?.notes.map(note => <a key={note.path} className="pad bb" href={noteUrl(note.path)} onClick={onLinkClick}
+            title={note.path.replace(/\.md$/, "")}>{note.title}</a>)}
     </div>
 }
 

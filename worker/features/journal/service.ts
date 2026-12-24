@@ -5,7 +5,7 @@ import { dayTitle, isDay } from "../../../shared/time"
 import { PREFIX_END } from "../../db"
 import { noteRevisions, notes } from "../../db/schema"
 import { AppError, type Ctx } from "../../lib/context"
-import { NotePath, type MissingNote, type Note, type NoteGraph, type NoteSource, type NoteSummary, type Revision, type SearchHit } from "./schema"
+import { NotePath, type Backlink, type MissingNote, type Note, type NoteGraph, type NoteSource, type NoteSummary, type Revision, type SearchHit } from "./schema"
 
 /** Previous versions are kept when a note is overwritten, at most once per this window per source. */
 const REVISION_WINDOW_MS = 10 * 60 * 1000
@@ -126,6 +126,9 @@ export function searchNotes(ctx: Ctx, query: string, limit = 20): SearchHit[] {
     ).toArray()
 }
 
+/** "notes/reading_list.md" → "reading list" */
+const nameFromPath = (path: string) => path.slice(path.lastIndexOf("/") + 1).replace(/\.md$/, "").replaceAll("_", " ")
+
 type Link = { from: string; to: string; name: string; exists: boolean }
 
 /** Every [[wiki link]] between two different notes, including links to notes that don't exist yet. */
@@ -145,9 +148,12 @@ function allLinks(ctx: Ctx): Link[] {
 }
 
 /** Notes that link to `path`, which may be a note that doesn't exist yet. */
-export function backlinks(ctx: Ctx, path: string): NoteSummary[] {
-    const from = new Set(allLinks(ctx).filter(link => link.to === path).map(link => link.from))
-    return listNotes(ctx).filter(note => from.has(note.path))
+export function backlinks(ctx: Ctx, path: string): Backlink[] {
+    return allLinks(ctx).filter(link => link.to === path).map(({ from }) => {
+        const note = readNote(ctx, from)
+        const title = note.content.match(/^#[ \t]+(.*\S)/m)?.[1] ?? nameFromPath(from)
+        return { path: from, title, updated_at: note.updated_at }
+    })
 }
 
 /** Notes that notes under `prefix` link to but nobody has written yet, by name. */
@@ -179,9 +185,8 @@ export function noteGraph(ctx: Ctx, path: string, limit = 150): NoteGraph {
         for (const next of neighbours.get(current) ?? []) if (found.size < limit) found.add(next)
     }
     const existing = new Set(listNotes(ctx).map(note => note.path))
-    const title = (note: string) => note.slice(note.lastIndexOf("/") + 1).replace(/\.md$/, "").replaceAll("_", " ")
     return {
-        nodes: [...found].map(note => ({ path: note, name: names.get(note) ?? title(note), exists: existing.has(note) })),
+        nodes: [...found].map(note => ({ path: note, name: names.get(note) ?? nameFromPath(note), exists: existing.has(note) })),
         links: links.filter(link => found.has(link.from) && found.has(link.to)).map(({ from, to }) => ({ from, to })),
     }
 }

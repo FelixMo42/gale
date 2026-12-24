@@ -17,6 +17,8 @@ export type Note = {
 }
 
 export type NoteSummary = { path: string; updated_at: number }
+/** A note that links to another. `title` is its first heading, or its file name without one. */
+export type Backlink = NoteSummary & { title: string }
 /** A note that is linked to but not written yet. `path` is where it would be created. */
 export type MissingNote = { path: string; name: string; linked_from: string[] }
 /** Notes connected to one note through links, in either direction, however many steps away. */
