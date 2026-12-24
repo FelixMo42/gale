@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, gte, like, lt, ne } from "drizzle-orm"
+import { mergeText, normalizeNewlines } from "../../../shared/merge"
 import { dayTitle, isDay } from "../../../shared/time"
 import { PREFIX_END } from "../../db"
 import { noteRevisions, notes } from "../../db/schema"
@@ -61,6 +62,21 @@ export function writeNote(ctx: Ctx, path: string, content: string, source: NoteS
         ctx.db.insert(notes).values({ path, content, createdAt: now, updatedAt: now }).run()
     }
     return { path, content, updated_at: now, exists: true }
+}
+
+/**
+ * Saves an edit that started from `base`. If someone else changed the note meanwhile, both edits
+ * are merged, and their version is always kept as a revision.
+ */
+export function mergeNote(ctx: Ctx, path: string, content: string, base: string, source: NoteSource = "web"): Note {
+    const current = readNote(ctx, path)
+    const theirs = normalizeNewlines(current.content)
+    const start = normalizeNewlines(base)
+    const mine = normalizeNewlines(content)
+    if (!current.exists || theirs === start) return writeNote(ctx, path, mine, source)
+    const merged = mergeText(start, mine, theirs)
+    if (merged !== theirs) keepRevision(ctx, path, current.content, source)
+    return writeNote(ctx, path, merged, source)
 }
 
 /** Adds text to the end of a note on a new line, creating the note if needed. */

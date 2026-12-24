@@ -56,6 +56,8 @@ worker/features/<f>/         schema.ts (zod types shared with web), service.ts (
 web/shell/                   router, widget types, registry, Screen (renders a layout), search
 web/features/<f>/            widgets.ts(x) + components + react-query hooks for feature <f>
 web/api/client.ts            typed fetch wrapper for every /api/v1 endpoint
+shared/merge.ts              line diff and three-way merge for notes (worker + web)
+shared/links.ts              which note a [[link]] means, and where a missing one is created (worker + web)
 shared/time.ts               "YYYY-MM-DD" day math and time zone helpers (worker + web)
 android/                     native Android app for home screen widgets (Kotlin, Glance); see android/README.md
 ```
@@ -92,6 +94,11 @@ devices (read-only tokens for the Android widgets), events (iCalendar feeds merg
   except the app icons. Upload at `/settings`, through `PUT /api/v1/files/images?name=`, or with the
   `upload_image` MCP tool, and refer to them by name (`/files/images/<name>`).
   Gale's own pictures are WebP, at most 1400 px on the long side; convert new ones the same way.
+- **The note editor is CodeMirror 6 over plain Markdown** (`web/features/journal`). `markdown.ts` parses a line,
+  `editor.ts` turns that into decorations (syntax is hidden except on lines being edited) and `sync.ts` saves.
+  The web app sends the text its edit started from (`base_content`), and the Worker merges it with edits made
+  meanwhile (`shared/merge.ts`), so an agent and Felix can edit one note at once. To add syntax, extend
+  `markdown.ts` and its test; never change the document text just to display it.
 - **UI is widgets.** A screen (`diary`, `note`, `settings`, `events`) is a server-stored layout of columns
   of widget ids (`worker/features/layouts/service.ts` has the defaults). A widget gets
   `WidgetProps` (screen, day, month, notePath, size) and fetches its own data.

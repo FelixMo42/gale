@@ -26,7 +26,17 @@ export function onLinkClick(event: React.MouseEvent<HTMLAnchorElement>) {
     const link = event.currentTarget
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || link.target) return
     const url = new URL(link.href)
-    if (url.origin !== location.origin || url.pathname.startsWith("/auth/") || url.pathname.startsWith("/files/")) return
+    if (!isScreen(url)) return
     event.preventDefault()
     navigate(url.pathname + url.search)
 }
+
+/** Follows a link from code: Gale's own screens open in place, anything else in a new tab. */
+export function openLink(href: string, newTab = false) {
+    const url = new URL(href, location.origin)
+    if (isScreen(url) && !newTab) navigate(url.pathname + url.search)
+    else window.open(url, "_blank", "noopener,noreferrer")
+}
+
+/** Whether this app draws the page, rather than the Worker or another site. */
+const isScreen = (url: URL) => url.origin === location.origin && !url.pathname.startsWith("/auth/") && !url.pathname.startsWith("/files/")

@@ -11,5 +11,5 @@ export default defineConfig({
             miniflare: { modulesRules: [{ type: "Text", include: ["**/*.sql"] }] },
         }),
     ],
-    test: { include: ["worker/**/*.test.ts", "shared/**/*.test.ts"] },
+    test: { include: ["worker/**/*.test.ts", "shared/**/*.test.ts", "web/**/*.test.ts"] },
 })

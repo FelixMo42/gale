@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { setNow, withCtx } from "../../test/helpers"
-import { appendToNote, backlinks, listNotes, listRevisions, readNote, restoreRevision, searchNotes, writeNote } from "./service"
+import { appendToNote, backlinks, listNotes, listRevisions, mergeNote, readNote, readRevision, restoreRevision, searchNotes, writeNote } from "./service"
 
 describe("journal", () => {
     it("starts missing diary notes from a dated template", async () => {
@@ -61,6 +61,33 @@ describe("journal", () => {
             writeNote(ctx, "diary/2026-12-13.md", "Added to [[reading_list]] and [[other]]")
             writeNote(ctx, "reading_list.md", "Books")
             expect(backlinks(ctx, "reading_list.md").map(n => n.path)).toEqual(["blog/ideas.md", "diary/2026-12-13.md"])
+        })
+    })
+
+    it("merges an edit that started from an older version, and keeps the other version", async () => {
+        await withCtx(ctx => {
+            writeNote(ctx, "a.md", "one\ntwo")
+            writeNote(ctx, "a.md", "one\ntwo\nfrom an agent", "agent")
+            expect(mergeNote(ctx, "a.md", "one!\ntwo", "one\ntwo").content).toBe("one!\ntwo\nfrom an agent")
+            const revisions = listRevisions(ctx, "a.md").map(({ id }) => readRevision(ctx, "a.md", id).content)
+            expect(revisions).toContain("one\ntwo\nfrom an agent")
+            // An edit of the current version replaces it.
+            expect(mergeNote(ctx, "a.md", "new", "one!\ntwo\nfrom an agent").content).toBe("new")
+        })
+    })
+
+    it("saves the first edit of a missing note, also over a deleted one", async () => {
+        await withCtx(ctx => {
+            const template = readNote(ctx, "diary/2026-12-14.md").content
+            expect(mergeNote(ctx, "diary/2026-12-14.md", `${template}Hi`, template).content).toBe("# December 14th, 2026\n\nHi")
+            expect(mergeNote(ctx, "gone.md", "kept text", "text").content).toBe("kept text")
+        })
+    })
+
+    it("doesn't mistake Windows line endings for someone else's edit", async () => {
+        await withCtx(ctx => {
+            writeNote(ctx, "a.md", "one\r\ntwo", "import")
+            expect(mergeNote(ctx, "a.md", "one\ntwo!", "one\ntwo").content).toBe("one\ntwo!")
         })
     })
 })

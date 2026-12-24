@@ -119,7 +119,12 @@ export const api = {
         list: (prefix?: string) => call<{ notes: NoteSummary[] }>("GET", `/notes${q({ prefix })}`),
         search: (text: string) => call<{ hits: SearchHit[] }>("GET", `/notes/search${q({ q: text })}`),
         read: (path: string) => call<Note>("GET", `/notes/note${q({ path })}`),
-        write: (path: string, content: string) => call<Note>("PUT", `/notes/note${q({ path })}`, { content, source: "web" }),
+        /** Fails with a 409 if the note already exists. */
+        create: (path: string, content: string) =>
+            call<Note>("PUT", `/notes/note${q({ path })}`, { content, if_updated_at: 0, source: "web" }),
+        /** Saves an edit of `base`. If the note changed meanwhile, the result has both edits merged. */
+        write: (path: string, content: string, base: string) =>
+            call<Note>("PUT", `/notes/note${q({ path })}`, { content, base_content: base, source: "web" }),
         backlinks: (path: string) => call<{ notes: NoteSummary[] }>("GET", `/notes/backlinks${q({ path })}`),
         revisions: (path: string) => call<{ revisions: Revision[] }>("GET", `/notes/revisions${q({ path })}`),
         restore: (path: string, id: number) => call<Note>("POST", `/notes/revisions/${id}/restore${q({ path })}`),
