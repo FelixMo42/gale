@@ -1,10 +1,11 @@
-import { and, asc, desc, eq, gte, like, lt, ne } from "drizzle-orm"
+import { and, asc, desc, eq, gte, like, lt } from "drizzle-orm"
+import { linkNames, linkResolver } from "../../../shared/links"
 import { mergeText, normalizeNewlines } from "../../../shared/merge"
 import { dayTitle, isDay } from "../../../shared/time"
 import { PREFIX_END } from "../../db"
 import { noteRevisions, notes } from "../../db/schema"
 import { AppError, type Ctx } from "../../lib/context"
-import { NotePath, type Note, type NoteSource, type NoteSummary, type Revision, type SearchHit } from "./schema"
+import { NotePath, type Backlink, type MissingNote, type Note, type NoteGraph, type NoteSource, type NoteSummary, type Revision, type SearchHit } from "./schema"
 
 /** Previous versions are kept when a note is overwritten, at most once per this window per source. */
 const REVISION_WINDOW_MS = 10 * 60 * 1000
@@ -125,13 +126,67 @@ export function searchNotes(ctx: Ctx, query: string, limit = 20): SearchHit[] {
     ).toArray()
 }
 
-/** Notes that link to `path` with [[wiki links]] (matched the way the editor builds links). */
-export function backlinks(ctx: Ctx, path: string): NoteSummary[] {
-    const name = path.replace(/\.md$/, "").toLowerCase()
-    const last = name.split("/").at(-1) ?? name
-    const rows = ctx.db.select().from(notes).where(and(ne(notes.path, path), like(notes.content, "%[[%"))).all()
-    return rows.filter(row => [...row.content.matchAll(/\[\[([^\]]+)\]\]/g)].some(([, link]) => {
-        const target = link!.replaceAll(" ", "_").toLowerCase()
-        return target === name || target === last
-    })).map(row => ({ path: row.path, updated_at: row.updatedAt }))
+/** "notes/reading_list.md" → "reading list" */
+const nameFromPath = (path: string) => path.slice(path.lastIndexOf("/") + 1).replace(/\.md$/, "").replaceAll("_", " ")
+
+type Link = { from: string; to: string; name: string; exists: boolean }
+
+/** Every [[wiki link]] between two different notes, including links to notes that don't exist yet. */
+function allLinks(ctx: Ctx): Link[] {
+    const resolve = linkResolver(ctx.db.select({ path: notes.path }).from(notes).all().map(row => row.path))
+    const rows = ctx.db.select({ path: notes.path, content: notes.content }).from(notes)
+        .where(like(notes.content, "%[[%")).orderBy(asc(notes.path)).all()
+    return rows.flatMap(row => {
+        const links = new Map<string, Link>()
+        for (const name of linkNames(row.content)) {
+            const { path, exists } = resolve(name, row.path)
+            if (path === row.path || links.has(path) || !NotePath.safeParse(path).success) continue
+            links.set(path, { from: row.path, to: path, name: name.trim(), exists })
+        }
+        return [...links.values()]
+    })
+}
+
+/** Notes that link to `path`, which may be a note that doesn't exist yet. */
+export function backlinks(ctx: Ctx, path: string): Backlink[] {
+    return allLinks(ctx).filter(link => link.to === path).map(({ from }) => {
+        const note = readNote(ctx, from)
+        const title = note.content.match(/^#[ \t]+(.*\S)/m)?.[1] ?? nameFromPath(from)
+        return { path: from, title, updated_at: note.updated_at }
+    })
+}
+
+/** Notes that notes under `prefix` link to but nobody has written yet, by name. */
+export function missingNotes(ctx: Ctx, prefix = ""): MissingNote[] {
+    const missing = new Map<string, MissingNote>()
+    for (const link of allLinks(ctx)) {
+        if (link.exists || !link.from.startsWith(prefix)) continue
+        const known = missing.get(link.to)
+        if (known) known.linked_from.push(link.from)
+        else missing.set(link.to, { path: link.to, name: link.name, linked_from: [link.from] })
+    }
+    return [...missing.values()].sort((a, b) => a.name.localeCompare(b.name))
+}
+
+/** The map around a note: everything connected to it, nearest first, up to `limit` notes. */
+export function noteGraph(ctx: Ctx, path: string, limit = 150): NoteGraph {
+    const links = allLinks(ctx)
+    const neighbours = new Map<string, string[]>()
+    const names = new Map<string, string>()
+    const connect = (a: string, b: string) => neighbours.set(a, [...neighbours.get(a) ?? [], b])
+    for (const link of links) {
+        connect(link.from, link.to)
+        connect(link.to, link.from)
+        if (!link.exists) names.set(link.to, link.name)
+    }
+    const found = new Set([path])
+    // A Set visits items added while looping, so this walks outwards from the note.
+    for (const current of found) {
+        for (const next of neighbours.get(current) ?? []) if (found.size < limit) found.add(next)
+    }
+    const existing = new Set(listNotes(ctx).map(note => note.path))
+    return {
+        nodes: [...found].map(note => ({ path: note, name: names.get(note) ?? nameFromPath(note), exists: existing.has(note) })),
+        links: links.filter(link => found.has(link.from) && found.has(link.to)).map(({ from, to }) => ({ from, to })),
+    }
 }

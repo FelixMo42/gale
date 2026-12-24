@@ -57,8 +57,8 @@ body {
 }
 
 .screen-diary .column-main { padding: 10px 10px 10px 0; }
-.screen-note .column-main { position: static; height: auto; max-width: 800px; padding: 10px 0; }
-.screen-note .widget-journal-editor { border: none; opacity: 1; }
+.screen:is(.screen-note, .screen-notes) .column-main { position: static; height: auto; max-width: 800px; padding: 10px 0; }
+.screen:is(.screen-note, .screen-notes) .widget-journal-editor { border: none; opacity: 1; }
 
 /* Phones: one column, widgets stacked. */
 @media (max-width: 800px) {
@@ -72,6 +72,33 @@ body {
 .widget-calendar-week, .widget-calendar-day { flex: 1; display: flex; flex-direction: column; }
 .widget-tasks-list { flex: 0 1 auto; display: flex; flex-direction: column; }
 .widget-tasks-list > .google-tasks { min-height: 0; }
+
+/* Note sidebars: link lists and the note map */
+.screen-notes .column-sidebar .widget { flex-shrink: 0; }
+.screen-notes .column-sidebar .widget-tasks-list { flex-shrink: 1; min-height: 120px; }
+.screen-notes .column-sidebar :is(.widget-journal-missing, .widget-journal-backlinks) { display: flex; flex-shrink: 1; min-height: 120px; }
+/* Fills the rest of its column. */
+.screen .column-sidebar .widget-journal-backlinks { display: flex; flex: 1 1 auto; }
+.note-links { min-width: 0; min-height: 0; overflow-y: auto; }
+.note-links label { position: sticky; top: 0; }
+.note-links a { text-decoration: none; overflow-wrap: anywhere; }
+.note-links a:hover { text-decoration: underline; }
+.note-links p { margin: 0; }
+.widget-journal-map { opacity: 1; }
+.note-map { display: block; width: 100%; height: 300px; touch-action: pan-y; user-select: none; }
+.note-map line { stroke: #ccc; }
+.note-map circle { fill: darkcyan; stroke: white; stroke-width: 1.5; }
+.note-map .missing circle { fill: white; stroke: firebrick; stroke-dasharray: 2 2; }
+.note-map .current circle { fill: #222; }
+.note-map text { font-size: 11px; fill: #333; text-anchor: middle; paint-order: stroke; stroke: white; stroke-width: 3px; stroke-linejoin: round; }
+.note-map .missing text { fill: firebrick; }
+.note-map .current text { font-weight: bold; }
+.note-map a { cursor: pointer; }
+.note-map g { transition: opacity 0.15s; }
+.note-map a:focus-visible { outline: none; }
+.note-map a:focus-visible circle { stroke: orange; stroke-width: 3; stroke-dasharray: none; }
+.note-map .faded { opacity: 0.2; }
+.note-map line.near { stroke: darkcyan; }
 
 .habit { border: 0; font: inherit; }
 

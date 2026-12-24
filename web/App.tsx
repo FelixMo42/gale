@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
+import { NOTES_FOLDER } from "../shared/links"
 import { isDay } from "../shared/time"
 import { api } from "./api/client"
 import { SignIn } from "./features/auth/SignIn"
@@ -16,7 +17,7 @@ import { localDay } from "./shell/time"
  *   /settings        → passkeys, connected agents, images, sign out
  *   /events          → upcoming events from every event feed
  *   /?next=/authorize?… → back to an agent's connection request after sign-in
- *   /<anything>      → the note <anything>.md
+ *   /<anything>      → the note <anything>.md (under /notes/, with the note map and link lists)
  */
 export function App() {
     const auth = useAuth()
@@ -75,7 +76,9 @@ function Gale() {
     } else if (url.pathname === "/settings") {
         screen = <Screen screen="settings" day={today} />
     } else {
-        screen = <Screen key={url.pathname} screen="note" day={today} month={month} notePath={notePathFromUrl(url.pathname)} />
+        const notePath = notePathFromUrl(url.pathname)
+        const kind = notePath.startsWith(NOTES_FOLDER) ? "notes" : "note"
+        screen = <Screen key={url.pathname} screen={kind} day={today} month={month} notePath={notePath} />
     }
     return <>
         {screen}
