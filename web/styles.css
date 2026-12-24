@@ -187,6 +187,7 @@ a {
 
 .editor .bold { font-weight: bold; }
 .editor .italic { font-style: italic; }
+.editor .underline { text-decoration: underline; }
 .editor .strike { text-decoration: line-through; }
 .editor a { overflow-wrap: anywhere; }
 /* A link to a note that isn't written yet. */

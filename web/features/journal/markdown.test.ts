@@ -20,6 +20,7 @@ describe("parseInline", () => {
     it.each([
         ["a **b** *c* __d__ ==e== ~~f~~ `g`", [["bold", "b"], ["italic", "c"], ["bold", "d"], ["highlight", "e"], ["strike", "f"], ["code", "g"]]],
         ["**bold with *italic* in it**", [["bold", "bold with *italic* in it"], ["italic", "italic"]]],
+        ["<u>under **bold**</u> <u> no</u> <u>open", [["underline", "under **bold**"], ["bold", "bold"]]],
         ["see [[Reading List]]", [["wiki", "Reading List", "Reading List"]]],
         ["[a link](https://example.com/a_(b))", [["link", "a link", "https://example.com/a_(b)"]]],
         ["![pic](/files/images/x.webp)", [["image", "pic", "/files/images/x.webp"]]],

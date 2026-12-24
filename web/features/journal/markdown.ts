@@ -28,7 +28,7 @@ export const nextMark = (mark: TaskMark): TaskMark => mark === "_" || mark === "
 
 /** Styled text at [from, to) in the line; the syntax around [textFrom, textTo) can be hidden. */
 export type Inline = {
-    kind: "bold" | "italic" | "highlight" | "strike" | "code" | "wiki" | "link" | "image" | "url"
+    kind: "bold" | "italic" | "underline" | "highlight" | "strike" | "code" | "wiki" | "link" | "image" | "url"
     from: number
     to: number
     textFrom: number
@@ -48,6 +48,8 @@ const INLINE: [Inline["kind"], string, string][] = [
     ["bold", "*", String.raw`(\*\*)(?!\s)((?:[^*]|\*(?!\*))+?)(?<!\s)(\*\*)`],
     ["bold", "_", String.raw`(?<![\p{L}\p{N}_])(__)(?!\s)([^_]+)(?<!\s)(__)(?![\p{L}\p{N}_])`],
     ["italic", "*", String.raw`(\*)(?![\s*])([^*]+)(?<!\s)(\*)`],
+    // Markdown has no underline of its own; <u> is what other Markdown apps read.
+    ["underline", "<", String.raw`(<u>)(?!\s)(.+?)(?<!\s)(<\/u>)`],
     ["highlight", "=", String.raw`(==)(?!\s)([^=]+)(?<!\s)(==)`],
     ["strike", "~", String.raw`(~~)(?!\s)(.+?)(?<!\s)(~~)`],
     ["url", "", `()(${URL_CHARS})()`],
@@ -62,7 +64,7 @@ export function parseInline(line: string, from = 0, to = line.length): Inline[] 
         const found = matchAt(text, at)
         if (!found) { at++; continue }
         result.push(found)
-        if (["bold", "italic", "highlight", "strike", "link"].includes(found.kind)) {
+        if (["bold", "italic", "underline", "highlight", "strike", "link"].includes(found.kind)) {
             result.push(...parseInline(line, found.textFrom, found.textTo).filter(inner => found.kind !== "link" || !["link", "wiki", "url"].includes(inner.kind)))
         }
         at = found.to
