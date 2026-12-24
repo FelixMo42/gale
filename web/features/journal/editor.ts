@@ -44,6 +44,7 @@ export function createNoteEditor(options: NoteEditorOptions) {
                     { key: "Tab", run: view => acceptCompletion(view) || indentList(view, 1), shift: view => indentList(view, -1) },
                     { key: "Mod-b", run: toggleWrap("**") },
                     { key: "Mod-i", run: toggleWrap("*") },
+                    { key: "Mod-u", run: toggleWrap("<u>", "</u>") },
                 ])),
                 autocompletion({ override: [context => completeNoteName(context, noteNames)], icons: false }),
                 keymap.of([...completionKeymap, ...historyKeymap, ...defaultKeymap]),
@@ -131,16 +132,17 @@ function indentList(view: EditorView, direction: 1 | -1) {
     return inList
 }
 
-const toggleWrap = (mark: string): Command => view => {
+const toggleWrap = (open: string, close = open): Command => view => {
     const { state } = view
-    const size = mark.length
+    const size = open.length
+    const end = close.length
     view.dispatch(state.changeByRange(range => {
-        const wrapped = state.sliceDoc(range.from - size, range.from) === mark && state.sliceDoc(range.to, range.to + size) === mark
+        const wrapped = state.sliceDoc(range.from - size, range.from) === open && state.sliceDoc(range.to, range.to + end) === close
             // "*" inside "**" is bold, not italic.
             && !(size === 1 && state.sliceDoc(range.from - 2, range.from) === "**" && state.sliceDoc(range.from - 3, range.from) !== "***")
         return wrapped
-            ? { changes: [{ from: range.from - size, to: range.from }, { from: range.to, to: range.to + size }], range: EditorSelection.range(range.from - size, range.to - size) }
-            : { changes: [{ from: range.from, insert: mark }, { from: range.to, insert: mark }], range: EditorSelection.range(range.from + size, range.to + size) }
+            ? { changes: [{ from: range.from - size, to: range.from }, { from: range.to, to: range.to + end }], range: EditorSelection.range(range.from - size, range.to - size) }
+            : { changes: [{ from: range.from, insert: open }, { from: range.to, insert: close }], range: EditorSelection.range(range.from + size, range.to + size) }
     }), { userEvent: "input", scrollIntoView: true })
     return true
 }
