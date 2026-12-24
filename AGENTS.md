@@ -57,6 +57,7 @@ web/shell/                   router, widget types, registry, Screen (renders a l
 web/features/<f>/            widgets.ts(x) + components + react-query hooks for feature <f>
 web/api/client.ts            typed fetch wrapper for every /api/v1 endpoint
 shared/merge.ts              line diff and three-way merge for notes (worker + web)
+shared/links.ts              which note a [[link]] means, and where a missing one is created (worker + web)
 shared/time.ts               "YYYY-MM-DD" day math and time zone helpers (worker + web)
 android/                     native Android app for home screen widgets (Kotlin, Glance); see android/README.md
 ```

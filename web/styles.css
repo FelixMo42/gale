@@ -155,13 +155,15 @@ a {
 .editor .cm-line.h1 { margin: 0; padding-top: 10px; }
 .editor .cm-line:first-child.h1 { padding-top: 0; }
 .editor .cm-line.h2, .editor .cm-line.h3 { font-weight: bold; }
-.editor .cm-line.quote { color: dimgray; }
+.editor .cm-line.quote { color: dimgray; border-left: 3px solid lightgray; padding-left: 0.7em; }
 .editor .cm-line.code-block, .editor .code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85em; background-color: whitesmoke; }
 
 .editor .bold { font-weight: bold; }
 .editor .italic { font-style: italic; }
 .editor .strike { text-decoration: line-through; }
 .editor a { overflow-wrap: anywhere; }
+/* A link to a note that isn't written yet. */
+.editor a.missing { color: firebrick; }
 .editor img { max-width: 100%; vertical-align: top; border-radius: var(--border-radius); }
 
 .editor .syntax { color: gray; }

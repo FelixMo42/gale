@@ -2,9 +2,10 @@ import { acceptCompletion, autocompletion, completionKeymap, pickedCompletion, t
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands"
 import { Annotation, EditorSelection, EditorState, Prec, Transaction, type Range, type Text } from "@codemirror/state"
 import { Decoration, EditorView, keymap, ViewPlugin, WidgetType, type Command, type DecorationSet, type ViewUpdate } from "@codemirror/view"
+import type { LinkTarget } from "../../../shared/links"
 import { textChanges } from "../../../shared/merge"
 import { continueList, linePrefix, nextMark, parseInline, type Inline, type LinePrefix, type TaskMark } from "./markdown"
-import { wikiLinkHref } from "./paths"
+import { noteUrl } from "./paths"
 
 export type NoteEditorOptions = {
     parent: HTMLElement
@@ -13,6 +14,10 @@ export type NoteEditorOptions = {
     onEdit(): void
     /** Follows a link. */
     openLink(href: string, newTab: boolean): void
+    /** The note a [[name]] means. Dispatch an empty transaction when the answers change, to redraw the links. */
+    resolveNote(name: string): LinkTarget
+    /** Follows a [[name]] link, to a note that may not exist yet. */
+    openNote(name: string, newTab: boolean): void
     /** Note names to suggest after "[[", without ".md". */
     noteNames(): Promise<string[]>
 }
@@ -24,7 +29,8 @@ const fromElsewhere = Annotation.define<boolean>()
  * Gale's note editor: CodeMirror over plain Markdown text. Markdown syntax is hidden except on the
  * lines being edited, so a note reads like a page and still saves exactly what was typed.
  */
-export function createNoteEditor({ parent, text, onEdit, openLink, noteNames }: NoteEditorOptions) {
+export function createNoteEditor(options: NoteEditorOptions) {
+    const { parent, text, onEdit, noteNames } = options
     return new EditorView({
         parent,
         state: EditorState.create({
@@ -33,6 +39,8 @@ export function createNoteEditor({ parent, text, onEdit, openLink, noteNames }: 
                 history(),
                 Prec.high(keymap.of([
                     { key: "Enter", run: enter },
+                    { key: "ArrowLeft", run: leaveQuote },
+                    { key: "Alt-ArrowLeft", run: leaveQuote },
                     { key: "Tab", run: view => acceptCompletion(view) || indentList(view, 1), shift: view => indentList(view, -1) },
                     { key: "Mod-b", run: toggleWrap("**") },
                     { key: "Mod-i", run: toggleWrap("*") },
@@ -44,7 +52,8 @@ export function createNoteEditor({ parent, text, onEdit, openLink, noteNames }: 
                 EditorView.updateListener.of(update => {
                     if (update.transactions.some(tr => tr.docChanged && !tr.annotation(fromElsewhere))) onEdit()
                 }),
-                livePreview(openLink),
+                livePreview(options),
+                caretOutsideQuoteMarker,
             ],
         }),
     })
@@ -65,6 +74,29 @@ export function insertTimestampHeading(view: EditorView, now = new Date()) {
     const insert = `${doc.length > 0 && doc.lineAt(doc.length).length > 0 ? "\n" : ""}\n## ${time}\n\n`
     view.dispatch({ changes: { from: doc.length, insert }, selection: { anchor: doc.length + insert.length }, scrollIntoView: true, userEvent: "input" })
     view.focus()
+}
+
+/**
+ * A quote's ">" is never shown, so text typed in front of it would break the quote unseen.
+ * The caret goes behind it instead.
+ */
+const caretOutsideQuoteMarker = EditorState.transactionFilter.of(tr => {
+    if (!tr.selection || tr.newSelection.ranges.length > 1 || !tr.newSelection.main.empty) return tr
+    const { head } = tr.newSelection.main
+    const line = tr.newDoc.lineAt(head)
+    const prefix = linePrefix(line.text)
+    if (prefix?.kind !== "quote" || head >= line.from + prefix.length || codeBlockLines(tr.newDoc).has(line.number)) return tr
+    return [tr, { selection: { anchor: line.from + prefix.length }, sequential: true }]
+})
+
+/** Left from the start of a quote goes to the line above, past the hidden ">". */
+const leaveQuote: Command = view => {
+    const { doc, selection: { main } } = view.state
+    const line = doc.lineAt(main.head)
+    const prefix = linePrefix(line.text)
+    if (!main.empty || prefix?.kind !== "quote" || main.head !== line.from + prefix.length || line.from === 0) return false
+    view.dispatch({ selection: { anchor: line.from - 1 }, scrollIntoView: true, userEvent: "select" })
+    return true
 }
 
 // Commands
@@ -192,21 +224,24 @@ const INDENT_EM = 0.6
 const MARKER_EM = 1.4
 const hidden = Decoration.replace({})
 
-/** Where a link goes, or null for an address that isn't safe to open. */
-export function linkHref(inline: Pick<Inline, "kind" | "target">): string | null {
+/** The attributes of a link's element, or null for an address that isn't safe to open. */
+function linkAttributes(inline: Inline, resolveNote: NoteEditorOptions["resolveNote"]): Record<string, string> | null {
     const target = inline.target ?? ""
-    if (inline.kind === "wiki") return wikiLinkHref(target)
-    return /^(https?:\/\/|mailto:|\/(?!\/))/i.test(target) ? target : null
+    if (inline.kind === "wiki") {
+        const { path, exists } = resolveNote(target)
+        return { href: noteUrl(path), "data-note": target, ...(exists ? {} : { class: "missing", title: "Not written yet. Click to create it." }) }
+    }
+    return /^(https?:\/\/|mailto:|\/(?!\/))/i.test(target) ? { href: target, rel: "noopener noreferrer" } : null
 }
 
 function lineDecorations(prefix: LinePrefix | null) {
     if (!prefix) return null
-    if (!("indent" in prefix)) return Decoration.line({ class: prefix.kind })
+    if (!("indent" in prefix) || prefix.kind === "quote") return Decoration.line({ class: prefix.kind })
     const width = prefix.indent * INDENT_EM + MARKER_EM
     return Decoration.line({ class: `list ${prefix.kind}`, attributes: { style: `padding-left: ${width}em; text-indent: -${width}em` } })
 }
 
-function decorateInline(inline: Inline, line: string, offset: number, editing: boolean, add: (from: number, to: number, decoration: Decoration) => void) {
+function decorateInline(inline: Inline, line: string, offset: number, editing: boolean, resolveNote: NoteEditorOptions["resolveNote"], add: (from: number, to: number, decoration: Decoration) => void) {
     const from = offset + inline.from
     const to = offset + inline.to
     if (inline.kind === "image" && !editing && /^\/files\//.test(inline.target ?? "")) {
@@ -214,11 +249,11 @@ function decorateInline(inline: Inline, line: string, offset: number, editing: b
         return
     }
     const isLink = ["wiki", "link", "image", "url"].includes(inline.kind)
-    const href = isLink ? linkHref(inline) : null
-    if (href) add(from, to, Decoration.mark({ tagName: "a", attributes: { href, rel: "noopener noreferrer" } }))
+    const attributes = isLink ? linkAttributes(inline, resolveNote) : null
+    if (attributes) add(from, to, Decoration.mark({ tagName: "a", attributes }))
     else if (!isLink) add(from, to, Decoration.mark({ class: inline.kind }))
     // Without visible text or a working link, show the source instead.
-    if (editing || inline.textFrom === inline.textTo || (isLink && !href)) return
+    if (editing || inline.textFrom === inline.textTo || (isLink && !attributes)) return
     if (inline.textFrom > inline.from) add(from, offset + inline.textFrom, hidden)
     if (inline.to > inline.textTo) add(offset + inline.textTo, to, hidden)
 }
@@ -243,9 +278,11 @@ function codeBlockLines(doc: Text): Set<number> {
     return lines
 }
 
-function livePreview(openLink: NoteEditorOptions["openLink"]) {
+function livePreview({ openLink, openNote, resolveNote }: NoteEditorOptions) {
     return ViewPlugin.fromClass(class {
         decorations: DecorationSet
+        /** Quote markers: the caret skips them, and Backspace after one removes all of it. */
+        atomic: DecorationSet
         /** Lines whose syntax shows: the ones with the caret or selection, while the editor has the focus. */
         private editing: Set<number>
         /** While the mouse is down the shown syntax stays as it was, so text doesn't shift under the pointer. */
@@ -258,7 +295,7 @@ function livePreview(openLink: NoteEditorOptions["openLink"]) {
 
         constructor(private view: EditorView) {
             this.editing = this.editedLines(view)
-            this.decorations = this.build(view)
+            ;({ decorations: this.decorations, atomic: this.atomic } = this.build(view))
             window.addEventListener("mouseup", this.onPointerUp)
             window.addEventListener("dragend", this.onPointerUp)
         }
@@ -270,7 +307,7 @@ function livePreview(openLink: NoteEditorOptions["openLink"]) {
 
         update(update: ViewUpdate) {
             if (!this.pointerDown || update.docChanged) this.editing = this.editedLines(update.view)
-            this.decorations = this.build(update.view)
+            ;({ decorations: this.decorations, atomic: this.atomic } = this.build(update.view))
         }
 
         editedLines(view: EditorView) {
@@ -288,6 +325,7 @@ function livePreview(openLink: NoteEditorOptions["openLink"]) {
             const { doc } = view.state
             const code = codeBlockLines(doc)
             const ranges: Range<Decoration>[] = []
+            const quotes: Range<Decoration>[] = []
             const add = (from: number, to: number, decoration: Decoration) => { if (to > from) ranges.push(decoration.range(from, to)) }
             for (const visible of view.visibleRanges) {
                 for (let at = visible.from; at <= visible.to;) {
@@ -298,21 +336,26 @@ function livePreview(openLink: NoteEditorOptions["openLink"]) {
                         continue
                     }
                     const editing = this.editing.has(line.number)
-                    const prefix = linePrefix(line.text)
+                    // A bare ">" is an empty line of a quote, once it's no longer being typed.
+                    const prefix = linePrefix(line.text) ?? (!editing && line.text === ">" ? { kind: "quote", length: 1, indent: 0 } as const : null)
                     const lineDecoration = lineDecorations(prefix)
                     if (lineDecoration) ranges.push(lineDecoration.range(line.from))
                     if (prefix) {
                         const end = line.from + prefix.length
-                        if (prefix.kind === "task" && !editing) add(line.from, end, Decoration.replace({ widget: new MarkerWidget(prefix.indent, prefix.mark) }))
+                        if (prefix.kind === "quote") {
+                            // The gray line down the side stands for the ">", also while editing.
+                            add(line.from, end, hidden)
+                            quotes.push(hidden.range(line.from, end))
+                        } else if (prefix.kind === "task" && !editing) add(line.from, end, Decoration.replace({ widget: new MarkerWidget(prefix.indent, prefix.mark) }))
                         else if (prefix.kind === "bullet" && !editing) add(line.from, end, Decoration.replace({ widget: new MarkerWidget(prefix.indent, null) }))
                         else if (prefix.kind === "task") add(line.from, end, Decoration.mark({ class: `syntax ${TASKS[prefix.mark].name}` }))
                         else if ("indent" in prefix || editing) add(line.from, end, Decoration.mark({ class: "syntax" }))
                         else add(line.from, end, hidden)
                     }
-                    for (const inline of parseInline(line.text, prefix?.length)) decorateInline(inline, line.text, line.from, editing, add)
+                    for (const inline of parseInline(line.text, prefix?.length)) decorateInline(inline, line.text, line.from, editing, resolveNote, add)
                 }
             }
-            return Decoration.set(ranges, true)
+            return { decorations: Decoration.set(ranges, true), atomic: Decoration.set(quotes) }
         }
 
         linkAt(event: MouseEvent) {
@@ -322,10 +365,11 @@ function livePreview(openLink: NoteEditorOptions["openLink"]) {
             const modified = event.metaKey || event.ctrlKey
             // On a line being edited a plain click places the caret; Cmd+click still follows the link.
             if (!modified && this.editing.has(this.view.state.doc.lineAt(this.view.posAtDOM(link)).number)) return null
-            return { href: link.getAttribute("href")!, newTab: modified }
+            return { href: link.getAttribute("href")!, note: link.getAttribute("data-note"), newTab: modified }
         }
     }, {
         decorations: plugin => plugin.decorations,
+        provide: plugin => EditorView.atomicRanges.of(view => view.plugin(plugin)?.atomic ?? Decoration.none),
         eventHandlers: {
             mousedown(event) {
                 if (this.linkAt(event)) {
@@ -339,7 +383,8 @@ function livePreview(openLink: NoteEditorOptions["openLink"]) {
                 const link = this.linkAt(event)
                 if (!link) return false
                 event.preventDefault()
-                openLink(link.href, link.newTab)
+                if (link.note !== null) openNote(link.note, link.newTab)
+                else openLink(link.href, link.newTab)
                 return true
             },
         },
