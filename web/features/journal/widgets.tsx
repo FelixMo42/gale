@@ -1,9 +1,13 @@
 import { useQuery } from "@tanstack/react-query"
+import { lazy, Suspense } from "react"
 import { api } from "../../api/client"
 import { onLinkClick } from "../../shell/router"
 import type { WidgetDef, WidgetProps } from "../../shell/widget"
-import { NoteEditor } from "./NoteEditor"
 import { noteUrl } from "./paths"
+
+/** Loaded when a note opens, so CodeMirror doesn't slow down the diary. */
+const LazyNoteEditor = lazy(() => import("./NoteEditor").then(module => ({ default: module.NoteEditor })))
+const NoteEditor = (props: WidgetProps) => <Suspense><LazyNoteEditor {...props} /></Suspense>
 
 /** Notes that link to this one with [[wiki links]]. */
 function Backlinks({ notePath }: WidgetProps) {

@@ -3,7 +3,7 @@ import { z } from "zod"
 import { validate, type AppEnv } from "../../lib/hono"
 import { AppendNote, WriteNote } from "./schema"
 import {
-    appendToNote, backlinks, checkPath, deleteNote, listNotes, listRevisions, readNote, readRevision,
+    appendToNote, backlinks, checkPath, deleteNote, listNotes, listRevisions, mergeNote, readNote, readRevision,
     restoreRevision, searchNotes, writeNote,
 } from "./service"
 
@@ -17,8 +17,11 @@ export const journalApi = new Hono<AppEnv>()
         c.json({ hits: searchNotes(c.env.ctx, c.req.valid("query").q) }))
     .get("/note", validate("query", PathQuery), c => c.json(readNote(c.env.ctx, c.req.valid("query").path)))
     .put("/note", validate("query", PathQuery), validate("json", WriteNote), c => {
-        const { content, source, if_updated_at } = c.req.valid("json")
-        return c.json(writeNote(c.env.ctx, checkPath(c.req.valid("query").path), content, source, if_updated_at))
+        const { content, source, if_updated_at, base_content } = c.req.valid("json")
+        const path = checkPath(c.req.valid("query").path)
+        return c.json(base_content === undefined
+            ? writeNote(c.env.ctx, path, content, source, if_updated_at)
+            : mergeNote(c.env.ctx, path, content, base_content, source))
     })
     .post("/note/append", validate("query", PathQuery), validate("json", AppendNote), c => {
         const { text, source } = c.req.valid("json")

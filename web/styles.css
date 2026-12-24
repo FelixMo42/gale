@@ -129,36 +129,9 @@ article label {
     flex-direction: row;
 }
 
-article.editor {
-    padding: 10px;
-}
+/* EDITOR (CodeMirror, see web/features/journal/editor.ts) */
 
-article.editor div.h1:first-child {
-    font-size: inherit;
-    display: block;
-    font-weight: bold;
-    border: none;
-    background-color: lightgrey;
-    padding: 5px 10px;
-    margin: -10px;
-    margin-bottom: 10px;
-}
-
-/* EDITOR */
-
-.editor {
-    max-width: 800px;
-    outline: none;
-    font-family: inherit;
-    font-size: inherit;
-    white-space: pre-wrap;
-}
-
-main > .editor:last-child {
-    padding-bottom: 100px;
-}
-
-.editor .h1, h1 {
+h1, .editor .cm-line.h1 {
     margin-top: 10px;
     max-width: 800px;
     font-size: 1.4em;
@@ -166,42 +139,58 @@ main > .editor:last-child {
     border-bottom: 1px solid black;
 }
 
-.editor .h2 {
-    all: unset;
-    display: block;
-    font-weight: bold;
-}
-
 a {
     color: darkcyan;
     cursor: pointer;
 }
 
-.editor a:hover {
-    text-decoration: underline;
-}
+.editor { max-width: 800px; }
+.editor .cm-editor.cm-focused { outline: none; }
+.editor .cm-scroller { font-family: inherit; line-height: inherit; }
+/* Room to tap below the last line. */
+.editor .cm-content { padding: 0 0 100px; min-height: 60vh; }
+.editor .cm-line { padding: 0; }
 
-.editor .strike {
-    text-decoration: line-through;
-}
+/* CodeMirror measures lines without their margins, so space comes from padding. */
+.editor .cm-line.h1 { margin: 0; padding-top: 10px; }
+.editor .cm-line:first-child.h1 { padding-top: 0; }
+.editor .cm-line.h2, .editor .cm-line.h3 { font-weight: bold; }
+.editor .cm-line.quote { color: dimgray; }
+.editor .cm-line.code-block, .editor .code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85em; background-color: whitesmoke; }
 
-.editor hr {
-    all: unset;
-    display: block;
-    border-bottom: 1px solid lightgray;
-}
+.editor .bold { font-weight: bold; }
+.editor .italic { font-style: italic; }
+.editor .strike { text-decoration: line-through; }
+.editor a { overflow-wrap: anywhere; }
+.editor img { max-width: 100%; vertical-align: top; border-radius: var(--border-radius); }
 
-.editor .indent {
-    color: gray;
-}
+.editor .syntax { color: gray; }
+.editor .syntax.done { color: green; }
+.editor .syntax.stop { color: red; }
 
-.editor .task.done {
-    color: green;
+/* A list line's bullet or checkbox, as wide as the line's hanging indent. */
+.editor .marker { display: inline-block; box-sizing: content-box; width: 1.4em; text-indent: 0; color: gray; }
+.editor .checkbox {
+    display: inline-block;
+    position: relative;
+    width: 1em;
+    height: 1em;
+    vertical-align: -0.12em;
+    border: 1px solid gray;
+    border-radius: 3px;
+    line-height: 1;
+    font-weight: bold;
+    cursor: pointer;
+    user-select: none;
 }
+.editor .checkbox::before { content: attr(data-symbol); position: absolute; inset: 0; display: grid; place-items: center; font-size: 0.85em; }
+/* Easier to hit with a finger than the box itself. */
+.editor .checkbox::after { content: ""; position: absolute; inset: -4px -6px; }
+.editor .checkbox.done { color: green; border-color: green; }
+.editor .checkbox.stop { color: red; border-color: red; }
 
-.editor .task.stop {
-    color: red;
-}
+.editor .cm-tooltip-autocomplete > ul { font-family: inherit; max-height: 12em; }
+.editor .cm-tooltip-autocomplete > ul > li { padding: 4px 8px; }
 
 /* CALENDAR */
 

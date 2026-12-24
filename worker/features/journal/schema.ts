@@ -28,6 +28,11 @@ export const WriteNote = z.object({
     source: NoteSource.default("web"),
     /** Optional optimistic check: fail with 409 if the note changed since this time. */
     if_updated_at: z.number().optional(),
+    /**
+     * The text this edit started from. If the note changed since, the two edits are merged
+     * instead of the newer one being overwritten; the response has the merged content.
+     */
+    base_content: z.string().max(2_000_000).optional(),
 })
 
 export const AppendNote = z.object({
