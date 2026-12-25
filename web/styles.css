@@ -99,6 +99,18 @@ body {
 .note-map a:focus-visible circle { stroke: orange; stroke-width: 3; stroke-dasharray: none; }
 .note-map .faded { opacity: 0.2; }
 .note-map line.near { stroke: darkcyan; }
+.note-map-expand { position: absolute; top: 4px; right: 4px; padding: 2px 8px; color: gray; text-decoration: none; }
+.note-map-expand:hover { color: darkcyan; }
+
+/* Graph page: the note map as big as the window */
+.widget-journal-graph { flex: 1; opacity: 1; }
+.note-map.large { height: 100%; touch-action: none; }
+.note-map.large text { font-size: 15px; stroke-width: 4px; }
+.note-map.large line { stroke-width: 1.5; }
+@media (max-width: 800px) {
+    .widget-journal-graph { flex: none; height: calc(100dvh - 20px); }
+    .note-map.large text { font-size: 11px; stroke-width: 3px; }
+}
 
 .habit { border: 0; font: inherit; }
 

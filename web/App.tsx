@@ -17,6 +17,7 @@ import { localDay } from "./shell/time"
  *   /settings        → passkeys, connected agents, images, sign out
  *   /events          → upcoming events from every event feed
  *   /?next=/authorize?… → back to an agent's connection request after sign-in
+ *   /graph           → the notes in notes/ and the links between them
  *   /<anything>      → the note <anything>.md (under /notes/, with the note map and link lists)
  */
 export function App() {
@@ -73,6 +74,8 @@ function Gale() {
         screen = <Screen screen="diary" day={diary[1]!} month={month} />
     } else if (url.pathname === "/events") {
         screen = <Screen screen="events" day={today} />
+    } else if (url.pathname === "/graph") {
+        screen = <Screen screen="graph" day={today} />
     } else if (url.pathname === "/settings") {
         screen = <Screen screen="settings" day={today} />
     } else {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { setNow, withCtx } from "../../test/helpers"
-import { appendToNote, backlinks, listNotes, listRevisions, mergeNote, missingNotes, moveNote, noteGraph, readNote, readRevision, restoreRevision, searchNotes, writeNote } from "./service"
+import { appendToNote, backlinks, fullGraph, listNotes, listRevisions, mergeNote, missingNotes, moveNote, noteGraph, readNote, readRevision, restoreRevision, searchNotes, writeNote } from "./service"
 
 describe("journal", () => {
     it("starts missing diary notes from a dated template", async () => {
@@ -145,6 +145,22 @@ describe("journal", () => {
             ])
             expect(noteGraph(ctx, "notes/b.md", 2).nodes.map(n => n.path)).toEqual(["notes/b.md", "notes/a.md"])
             expect(noteGraph(ctx, "notes/alone.md")).toEqual({ nodes: [{ path: "notes/alone.md", name: "alone", exists: false }], links: [] })
+        })
+    })
+
+    it("graphs everything in notes/ and nothing outside it", async () => {
+        await withCtx(ctx => {
+            writeNote(ctx, "notes/a.md", "[[New idea]] [[idle]] [[blog/someday]]")
+            writeNote(ctx, "notes/alone.md", "")
+            writeNote(ctx, "backlog/idle.md", "[[a]] [[notes/from outside]]")
+            expect(fullGraph(ctx)).toEqual({
+                nodes: [
+                    { path: "notes/a.md", name: "a", exists: true },
+                    { path: "notes/alone.md", name: "alone", exists: true },
+                    { path: "notes/new_idea.md", name: "New idea", exists: false },
+                ],
+                links: [{ from: "notes/a.md", to: "notes/new_idea.md" }],
+            })
         })
     })
 
