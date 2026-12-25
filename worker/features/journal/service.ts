@@ -226,11 +226,11 @@ export function noteGraph(ctx: Ctx, path: string, limit = 150): NoteGraph {
     return graphOf(ctx, found, links)
 }
 
-/** The whole graph: every note with a link in either direction, and all of notes/ even without one. */
+/** Everything in notes/, linked or not, and the notes that are linked there but not written yet. */
 export function fullGraph(ctx: Ctx): NoteGraph {
-    const links = allLinks(ctx)
+    const links = allLinks(ctx).filter(link => link.from.startsWith(NOTES_FOLDER) && link.to.startsWith(NOTES_FOLDER))
     const found = new Set(listNotes(ctx, NOTES_FOLDER).map(note => note.path))
-    for (const link of links) found.add(link.from).add(link.to)
+    for (const link of links) found.add(link.to)
     return graphOf(ctx, found, links)
 }
 

@@ -17,7 +17,7 @@ import { localDay } from "./shell/time"
  *   /settings        → passkeys, connected agents, images, sign out
  *   /events          → upcoming events from every event feed
  *   /?next=/authorize?… → back to an agent's connection request after sign-in
- *   /graph           → every note and the links between them
+ *   /graph           → the notes in notes/ and the links between them
  *   /<anything>      → the note <anything>.md (under /notes/, with the note map and link lists)
  */
 export function App() {

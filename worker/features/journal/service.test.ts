@@ -148,24 +148,19 @@ describe("journal", () => {
         })
     })
 
-    it("graphs every linked note, and unlinked ones in notes/", async () => {
+    it("graphs everything in notes/ and nothing outside it", async () => {
         await withCtx(ctx => {
-            writeNote(ctx, "notes/a.md", "[[New idea]]")
+            writeNote(ctx, "notes/a.md", "[[New idea]] [[idle]] [[blog/someday]]")
             writeNote(ctx, "notes/alone.md", "")
-            writeNote(ctx, "backlog/idle.md", "[[a]]")
-            writeNote(ctx, "backlog/unlinked.md", "")
-            const graph = fullGraph(ctx)
-            expect(graph.nodes).toHaveLength(4)
-            expect(graph.nodes).toEqual(expect.arrayContaining([
-                { path: "notes/a.md", name: "a", exists: true },
-                { path: "notes/alone.md", name: "alone", exists: true },
-                { path: "backlog/idle.md", name: "idle", exists: true },
-                { path: "notes/new_idea.md", name: "New idea", exists: false },
-            ]))
-            expect(graph.links).toEqual([
-                { from: "backlog/idle.md", to: "notes/a.md" },
-                { from: "notes/a.md", to: "notes/new_idea.md" },
-            ])
+            writeNote(ctx, "backlog/idle.md", "[[a]] [[notes/from outside]]")
+            expect(fullGraph(ctx)).toEqual({
+                nodes: [
+                    { path: "notes/a.md", name: "a", exists: true },
+                    { path: "notes/alone.md", name: "alone", exists: true },
+                    { path: "notes/new_idea.md", name: "New idea", exists: false },
+                ],
+                links: [{ from: "notes/a.md", to: "notes/new_idea.md" }],
+            })
         })
     })
 

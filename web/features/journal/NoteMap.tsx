@@ -79,7 +79,7 @@ export function NoteMap({ notePath }: WidgetProps) {
     </div>
 }
 
-/** The whole graph, filling its page. */
+/** Everything in notes/, filling its page. */
 export function FullNoteMap() {
     const { data } = useQuery({ queryKey: ["links", "graph"], queryFn: () => api.notes.graph(), staleTime: 0 })
     if (data?.nodes.length === 0) return <p className="pad grey">No notes yet. Link notes with [[double brackets]] to see them here.</p>
@@ -175,7 +175,7 @@ function Network({ data, notePath, style, className = "" }: NetworkProps) {
         void openNote(event, node)
     }
 
-    return <svg ref={svg} className={`note-map ${className}`} role="group" aria-label={notePath ? "Map of connected notes" : "Graph of all notes"}>
+    return <svg ref={svg} className={`note-map ${className}`} role="group" aria-label={notePath ? "Map of connected notes" : "Graph of notes"}>
         {links.map(link => {
             const from = at.get(link.from)!, to = at.get(link.to)!
             const touches = link.from === hovered || link.to === hovered
