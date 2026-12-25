@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, gte, like, lt } from "drizzle-orm"
-import { linkNames, linkResolver, replaceLinkNames } from "../../../shared/links"
+import { NOTES_FOLDER, linkNames, linkResolver, replaceLinkNames } from "../../../shared/links"
 import { mergeText, normalizeNewlines } from "../../../shared/merge"
 import { dayTitle, isDay } from "../../../shared/time"
 import { PREFIX_END } from "../../db"
@@ -213,19 +213,30 @@ export function missingNotes(ctx: Ctx, prefix = ""): MissingNote[] {
 export function noteGraph(ctx: Ctx, path: string, limit = 150): NoteGraph {
     const links = allLinks(ctx)
     const neighbours = new Map<string, string[]>()
-    const names = new Map<string, string>()
     const connect = (a: string, b: string) => neighbours.set(a, [...neighbours.get(a) ?? [], b])
     for (const link of links) {
         connect(link.from, link.to)
         connect(link.to, link.from)
-        if (!link.exists) names.set(link.to, link.name)
     }
     const found = new Set([path])
     // A Set visits items added while looping, so this walks outwards from the note.
     for (const current of found) {
         for (const next of neighbours.get(current) ?? []) if (found.size < limit) found.add(next)
     }
+    return graphOf(ctx, found, links)
+}
+
+/** The whole graph: every note with a link in either direction, and all of notes/ even without one. */
+export function fullGraph(ctx: Ctx): NoteGraph {
+    const links = allLinks(ctx)
+    const found = new Set(listNotes(ctx, NOTES_FOLDER).map(note => note.path))
+    for (const link of links) found.add(link.from).add(link.to)
+    return graphOf(ctx, found, links)
+}
+
+function graphOf(ctx: Ctx, found: Set<string>, links: Link[]): NoteGraph {
     const existing = new Set(listNotes(ctx).map(note => note.path))
+    const names = new Map(links.filter(link => !link.exists).map(link => [link.to, link.name]))
     return {
         nodes: [...found].map(note => ({ path: note, name: names.get(note) ?? nameFromPath(note), exists: existing.has(note) })),
         links: links.filter(link => found.has(link.from) && found.has(link.to)).map(({ from, to }) => ({ from, to })),

@@ -15,6 +15,7 @@ function fuzzy(query: string, target: string) {
 /** Gale's own pages, listed before notes. Their paths are reserved, so no note can take them. */
 const PAGES = [
     { href: "/events", label: "events", snippet: "upcoming events from every feed" },
+    { href: "/graph", label: "graph", snippet: "every note and how they link together" },
     { href: "/settings", label: "settings", snippet: "passkeys, agents, phone widgets, images" },
 ]
 

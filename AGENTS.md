@@ -102,7 +102,7 @@ devices (read-only tokens for the Android widgets), events (iCalendar feeds merg
 - **`[[Wiki links]]` have one rule, in `shared/links.ts`:** the note in the same folder, then that full path,
   then that name in any folder; a link to a missing note creates it in the same folder. The editor, backlinks,
   the note map and the "Not written yet" list all use `linkResolver()`, so change the rule only there.
-- **UI is widgets.** A screen (`diary`, `note`, `notes` for notes under `notes/`, `settings`, `events`) is a server-stored layout of columns
+- **UI is widgets.** A screen (`diary`, `note`, `notes` for notes under `notes/`, `settings`, `events`, `graph`) is a server-stored layout of columns
   of widget ids (`worker/features/layouts/service.ts` has the defaults). A widget gets
   `WidgetProps` (screen, day, month, notePath, size) and fetches its own data.
 
@@ -140,7 +140,7 @@ with statements separated by `--> statement-breakpoint`.
   `fetch` (unexpected Google calls fail the test) and a fixed clock. API tests need
   `await signIn(ctx)` for a session cookie; `worker/test/authenticator.ts` is a software passkey
   that produces real WebAuthn signatures.
-- **Reserved paths:** `/settings`, `/events` and `/diary/*` are screens, so notes can't use them.
+- **Reserved paths:** `/settings`, `/events`, `/graph` and `/diary/*` are screens, so notes can't use them.
 - **Images** for event backgrounds and habits are served from R2 (`FILES`, bucket `gale-files`)
   at `/files/images/*`. Local dev and tests use a local bucket.
   Pass `withCtx(fn, { files: false })` to test the "R2 isn't turned on" path.
