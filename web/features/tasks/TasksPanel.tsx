@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query"
-import { useEffect, useLayoutEffect, useRef, useState, type DragEvent } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from "react"
 import { daysBetween } from "../../../shared/time"
 import type { OrderedTask, TaskRef } from "../../../worker/features/tasks/schema"
 import { api, googleConnectUrl } from "../../api/client"
@@ -13,8 +13,9 @@ const keyOf = (item: OrderedTask) => `${item.list}/${item.task.id}`
  * Open Google Tasks in Gale's own order. Click a name to rename it (Enter or
  * click away saves, Escape cancels), click the day count to complete it, drag
  * the day count to reorder, and press Cmd+T (or Cmd+Enter) to add a task.
+ * Children (like the inbox) scroll with the tasks, below them.
  */
-export function TasksPanel() {
+export function TasksPanel({ children }: { children?: ReactNode }) {
     const [dirty, setDirty] = useState<Set<string>>(new Set())
     const [adding, setAdding] = useState(false)
     const [dragging, setDragging] = useState<string | null>(null)
@@ -106,6 +107,7 @@ export function TasksPanel() {
                     if (created) update(current => [...current.filter(other => keyOf(other) !== keyOf(created)), created])
                 }} />}
             </ul></section>}
+            {children}
         </div>
         <footer className="task-completion-count" aria-live="polite">{data?.completedToday ?? 0} tasks finished today</footer>
     </div>

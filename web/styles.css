@@ -70,8 +70,8 @@ body {
 
 .widget { min-height: 0; }
 .widget-calendar-week, .widget-calendar-day { flex: 1; display: flex; flex-direction: column; }
-.widget-tasks-list { flex: 0 1 auto; display: flex; flex-direction: column; }
-.widget-tasks-list > .google-tasks { min-height: 0; }
+:is(.widget-tasks-list, .widget-tasks-inbox) { flex: 0 1 auto; display: flex; flex-direction: column; }
+:is(.widget-tasks-list, .widget-tasks-inbox) > .google-tasks { min-height: 0; }
 
 /* Note sidebars: link lists and the note map */
 .screen-notes .column-sidebar .widget { flex-shrink: 0; }
