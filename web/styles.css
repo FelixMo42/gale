@@ -104,7 +104,6 @@ body {
 
 .google-tasks { min-height: 0; }
 .google-tasks > .scroll { overflow-y: auto; min-height: 0; }
-.task-completion-count { padding: 6px 10px; border-top: 1px solid lightgrey; font-size: 0.75em; color: #666; text-align: right; }
 .task-list { padding: 0; }
 .task-list ul { list-style: none; margin: 0; padding: 0; }
 .task-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; padding: 6px 10px; overflow-wrap: anywhere; }

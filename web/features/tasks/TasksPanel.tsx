@@ -109,7 +109,6 @@ export function TasksPanel({ children }: { children?: ReactNode }) {
             </ul></section>}
             {children}
         </div>
-        <footer className="task-completion-count" aria-live="polite">{data?.completedToday ?? 0} tasks finished today</footer>
     </div>
 }
 
