@@ -4,7 +4,7 @@ import { api } from "../../api/client"
 import { onLinkClick } from "../../shell/router"
 import type { WidgetDef, WidgetProps } from "../../shell/widget"
 import { useNoteLinks, useOpenNote } from "./links"
-import { NoteMap } from "./NoteMap"
+import { FullNoteMap, NoteMap } from "./NoteMap"
 import { noteUrl } from "./paths"
 
 /** Loaded when a note opens, so CodeMirror doesn't slow down the diary. */
@@ -39,4 +39,5 @@ export const journalWidgets: WidgetDef[] = [
     { id: "journal.backlinks", title: "Linked references", sizes: ["sidebar"], component: Backlinks },
     { id: "journal.missing", title: "Notes not written yet", sizes: ["sidebar"], component: MissingNotes },
     { id: "journal.map", title: "Note map", sizes: ["sidebar"], component: NoteMap },
+    { id: "journal.graph", title: "Note graph", sizes: ["main"], component: FullNoteMap },
 ]

@@ -127,7 +127,8 @@ export const api = {
             call<Note>("PUT", `/notes/note${q({ path })}`, { content, base_content: base, source: "web" }),
         backlinks: (path: string) => call<{ notes: Backlink[] }>("GET", `/notes/backlinks${q({ path })}`),
         missing: (prefix?: string) => call<{ notes: MissingNote[] }>("GET", `/notes/missing${q({ prefix })}`),
-        graph: (path: string) => call<NoteGraph>("GET", `/notes/graph${q({ path })}`),
+        /** The notes connected to one note, or all of notes/ without a path. */
+        graph: (path?: string) => call<NoteGraph>("GET", `/notes/graph${q({ path })}`),
         revisions: (path: string) => call<{ revisions: Revision[] }>("GET", `/notes/revisions${q({ path })}`),
         restore: (path: string, id: number) => call<Note>("POST", `/notes/revisions/${id}/restore${q({ path })}`),
     },

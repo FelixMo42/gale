@@ -13,7 +13,7 @@ export const Column = z.object({
 export const Layout = z.object({ columns: z.array(Column).min(1).max(4) })
 export type Layout = z.infer<typeof Layout>
 
-export const SCREENS = ["diary", "note", "notes", "settings", "events"] as const
+export const SCREENS = ["diary", "note", "notes", "settings", "events", "graph"] as const
 export const Screen = z.enum(SCREENS)
 export type Screen = z.infer<typeof Screen>
 
@@ -45,5 +45,6 @@ export const DEFAULT_LAYOUTS: Record<Screen, Layout> = {
             { size: "sidebar", widgets: ["events.feeds"] },
         ],
     },
+    graph: { columns: [{ size: "main", widgets: ["journal.graph"] }] },
     settings: { columns: [{ size: "main", widgets: ["auth.passkeys", "auth.agents", "devices.linked", "files.images"] }] },
 }
