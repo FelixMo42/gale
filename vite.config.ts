@@ -9,8 +9,10 @@ export default defineConfig({
         react(),
         cloudflare(),
         VitePWA({
-            registerType: "autoUpdate",
-            injectRegister: "auto",
+            // web/shell/update.ts registers the service worker and decides when to switch versions,
+            // so a new one waits until told to take over.
+            registerType: "prompt",
+            injectRegister: false,
             manifest: {
                 name: "Gale",
                 short_name: "Gale",
