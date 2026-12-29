@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react"
+import { useLayoutEffect, useRef, useState, type CSSProperties } from "react"
 import { addDays, type Day } from "../../../shared/time"
 import type { CalendarEvent } from "../../../worker/features/calendar/schema"
 import { googleConnectUrl } from "../../api/client"
@@ -21,10 +21,14 @@ export function WeekView({ start, days, headings = true }: { start: Day; days: n
     const now = useNow()
     const today = localDay(now)
 
-    // Start scrolled to the morning.
-    useEffect(() => {
-        if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight * (7 / 24)
-    }, [query.isSuccess])
+    // Start scrolled to the bottom (the evening), as the calendar always has: once, as soon as the
+    // hour grid is on screen, before the browser paints it. Later refreshes keep the reader's position.
+    const scrolled = useRef(false)
+    useLayoutEffect(() => {
+        if (scrolled.current || !scroller.current) return
+        scrolled.current = true
+        scroller.current.scrollTop = scroller.current.scrollHeight
+    })
 
     if (query.data && !query.data.connected) {
         return <div className="pad">
