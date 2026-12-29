@@ -1,15 +1,17 @@
 import { acceptCompletion, autocompletion, completionKeymap, pickedCompletion, type CompletionContext, type CompletionResult } from "@codemirror/autocomplete"
-import { defaultKeymap, history, historyKeymap } from "@codemirror/commands"
+import { defaultKeymap, history, historyField, historyKeymap, isolateHistory, redo, undo } from "@codemirror/commands"
 import { Annotation, EditorSelection, EditorState, Prec, Transaction, type Range, type Text } from "@codemirror/state"
 import { Decoration, EditorView, keymap, ViewPlugin, WidgetType, type Command, type DecorationSet, type ViewUpdate } from "@codemirror/view"
 import type { LinkTarget } from "../../../shared/links"
-import { textChanges } from "../../../shared/merge"
+import { normalizeNewlines, textChanges } from "../../../shared/merge"
 import { continueList, linePrefix, nextMark, parseInline, type Inline, type LinePrefix, type TaskMark } from "./markdown"
 import { noteUrl } from "./paths"
 
 export type NoteEditorOptions = {
     parent: HTMLElement
     text: string
+    /** What editorMemory() returned when this note was last open, to keep its undo history and caret. */
+    memory?: unknown
     /** Called after every edit made here (not after showText). */
     onEdit(): void
     /** Follows a link. */
@@ -30,34 +32,66 @@ const fromElsewhere = Annotation.define<boolean>()
  * lines being edited, so a note reads like a page and still saves exactly what was typed.
  */
 export function createNoteEditor(options: NoteEditorOptions) {
-    const { parent, text, onEdit, noteNames } = options
-    return new EditorView({
-        parent,
-        state: EditorState.create({
-            doc: text,
-            extensions: [
-                history(),
-                Prec.high(keymap.of([
-                    { key: "Enter", run: enter },
-                    { key: "ArrowLeft", run: leaveQuote },
-                    { key: "Alt-ArrowLeft", run: leaveQuote },
-                    { key: "Tab", run: view => acceptCompletion(view) || indentList(view, 1), shift: view => indentList(view, -1) },
-                    { key: "Mod-b", run: toggleWrap("**") },
-                    { key: "Mod-i", run: toggleWrap("*") },
-                    { key: "Mod-u", run: toggleWrap("<u>", "</u>") },
-                ])),
-                autocompletion({ override: [context => completeNoteName(context, noteNames)], icons: false }),
-                keymap.of([...completionKeymap, ...historyKeymap, ...defaultKeymap]),
-                EditorView.lineWrapping,
-                EditorView.contentAttributes.of({ "aria-label": "Note", spellcheck: "true", autocorrect: "on", autocapitalize: "sentences" }),
-                EditorView.updateListener.of(update => {
-                    if (update.transactions.some(tr => tr.docChanged && !tr.annotation(fromElsewhere))) onEdit()
-                }),
-                livePreview(options),
-                caretOutsideQuoteMarker,
-            ],
-        }),
+    const { parent, memory, onEdit, noteNames } = options
+    const text = normalizeNewlines(options.text)
+    const config = {
+        extensions: [
+            history({ minDepth: 500, joinToEvent: (tr, isAdjacent) => isAdjacent && !startsWord(tr) }),
+            Prec.high(keymap.of([
+                { key: "Enter", run: enter },
+                { key: "ArrowLeft", run: leaveQuote },
+                { key: "Alt-ArrowLeft", run: leaveQuote },
+                { key: "Tab", run: view => acceptCompletion(view) || indentList(view, 1), shift: view => indentList(view, -1) },
+                { key: "Mod-b", run: toggleWrap("**") },
+                { key: "Mod-i", run: toggleWrap("*") },
+                { key: "Mod-u", run: toggleWrap("<u>", "</u>") },
+                // CodeMirror only has this one on Windows and Linux.
+                { key: "Mod-y", run: redo, preventDefault: true },
+            ])),
+            autocompletion({ override: [context => completeNoteName(context, noteNames)], icons: false }),
+            keymap.of([...completionKeymap, ...historyKeymap, ...defaultKeymap]),
+            EditorView.lineWrapping,
+            EditorView.contentAttributes.of({ "aria-label": "Note", spellcheck: "true", autocorrect: "on", autocapitalize: "sentences" }),
+            EditorView.updateListener.of(update => {
+                if (update.transactions.some(tr => tr.docChanged && !tr.annotation(fromElsewhere))) onEdit()
+            }),
+            livePreview(options),
+            caretOutsideQuoteMarker,
+        ],
+    }
+    const state = memory ? EditorState.fromJSON(memory, config, { history: historyField }) : EditorState.create({ ...config, doc: text })
+    const view = new EditorView({ parent, state })
+    // The note may have changed since it was last open.
+    if (memory && state.doc.toString() !== text) showText(view, text)
+    return view
+}
+
+/** The text, caret and undo history, to open the note with again. */
+export const editorMemory = (view: EditorView): unknown => view.state.toJSON({ history: historyField })
+
+/** Whether typing starts a word (with the space before it) or a line. Each undo takes back one, not everything typed without a pause. */
+function startsWord(tr: Transaction) {
+    let starts = false
+    tr.changes.iterChanges((from, _to, _fromB, _toB, inserted) => {
+        const before = tr.startState.sliceDoc(Math.max(from - 1, 0), from)
+        if (before === "\n" || (/^\s/.test(inserted.sliceString(0, 1)) && /\S/.test(before))) starts = true
     })
+    return starts
+}
+
+/**
+ * Undo and redo while nothing has the focus, such as after tapping a checkbox. The editor handles
+ * the keys itself while it has the focus, and other text fields keep their own undo.
+ */
+export function undoWithoutFocus(view: EditorView, event: KeyboardEvent) {
+    const target = event.target as HTMLElement
+    if (event.defaultPrevented || event.altKey || !(event.metaKey || event.ctrlKey)) return
+    if (target.isContentEditable || target.closest?.("input, textarea, select, dialog") || document.querySelector("dialog[open]")) return
+    const key = event.key.toLowerCase()
+    if (key !== "z" && (key !== "y" || event.shiftKey)) return
+    event.preventDefault()
+    if (key === "y" || event.shiftKey) redo(view)
+    else undo(view)
 }
 
 /** Replaces the text with a version that has other people's edits, keeping the caret and undo history. */
@@ -73,7 +107,7 @@ export function insertTimestampHeading(view: EditorView, now = new Date()) {
     const { doc } = view.state
     const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`
     const insert = `${doc.length > 0 && doc.lineAt(doc.length).length > 0 ? "\n" : ""}\n## ${time}\n\n`
-    view.dispatch({ changes: { from: doc.length, insert }, selection: { anchor: doc.length + insert.length }, scrollIntoView: true, userEvent: "input" })
+    view.dispatch({ changes: { from: doc.length, insert }, selection: { anchor: doc.length + insert.length }, annotations: isolateHistory.of("full"), scrollIntoView: true, userEvent: "input" })
     view.focus()
 }
 
@@ -111,7 +145,7 @@ const enter: Command = view => {
     const next = continueList(line.text, range.head - line.from)
     if (next === null) return false
     const change = next === "" ? { from: line.from, to: line.to, insert: "" } : { from: range.head, insert: `\n${next}` }
-    view.dispatch({ changes: change, selection: { anchor: change.from + change.insert.length }, scrollIntoView: true, userEvent: "input" })
+    view.dispatch({ changes: change, selection: { anchor: change.from + change.insert.length }, annotations: isolateHistory.of("full"), scrollIntoView: true, userEvent: "input" })
     return true
 }
 
