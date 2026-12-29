@@ -70,8 +70,8 @@ body {
 
 .widget { min-height: 0; }
 .widget-calendar-week, .widget-calendar-day { flex: 1; display: flex; flex-direction: column; }
-.widget-tasks-list { flex: 0 1 auto; display: flex; flex-direction: column; }
-.widget-tasks-list > .google-tasks { min-height: 0; }
+:is(.widget-tasks-list, .widget-tasks-inbox) { flex: 0 1 auto; display: flex; flex-direction: column; }
+:is(.widget-tasks-list, .widget-tasks-inbox) > .google-tasks { min-height: 0; }
 
 /* Note sidebars: link lists and the note map */
 .screen-notes .column-sidebar .widget { flex-shrink: 0; }
@@ -116,7 +116,6 @@ body {
 
 .google-tasks { min-height: 0; }
 .google-tasks > .scroll { overflow-y: auto; min-height: 0; }
-.task-completion-count { padding: 6px 10px; border-top: 1px solid lightgrey; font-size: 0.75em; color: #666; text-align: right; }
 .task-list { padding: 0; }
 .task-list ul { list-style: none; margin: 0; padding: 0; }
 .task-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; padding: 6px 10px; overflow-wrap: anywhere; }
