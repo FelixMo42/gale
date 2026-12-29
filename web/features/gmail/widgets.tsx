@@ -13,7 +13,7 @@ export function Inbox() {
             <p><a href={googleConnectUrl(["tasks", "calendar", "gmail"])}>Connect Gmail</a> to see recent inbox messages.</p>
         </section>
     }
-    if (!data.emails.length) return <section className="task-inbox"><p>Inbox zero.</p></section>
+    if (!data.emails.length) return null
     return <section className="task-list inbox-list"><ul>
         {data.emails.map(email => {
             const days = email.received ? Math.max(0, daysBetween(localDay(new Date(Number(email.received))), localDay())) : undefined
